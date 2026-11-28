@@ -8,22 +8,40 @@
 #include <fcntl.h>
 
 //
-// The open(2) flags CHandleInfo names are this platform's own.
+// The open(2) flags CHandleInfo names carry x86's values, and those are not
+// every architecture's: arm64 numbers O_DIRECT and O_DIRECTORY the other way
+// round, and others differ further. What fdinfo prints is the running kernel's
+// own numbering, so it is translated flag by flag rather than stored as read -
+// a remote viewer must see the same value whatever machine answered.
 //
-static_assert(CHandleInfo::eOpenAccessMask   == O_ACCMODE,   "open access mask");
-static_assert(CHandleInfo::eOpenReadOnly     == O_RDONLY,    "open read only");
-static_assert(CHandleInfo::eOpenWriteOnly    == O_WRONLY,    "open write only");
-static_assert(CHandleInfo::eOpenReadWrite    == O_RDWR,      "open read write");
-static_assert(CHandleInfo::eOpenCloseOnExec  == O_CLOEXEC,   "open close on exec");
-static_assert(CHandleInfo::eOpenAppend       == O_APPEND,    "open append");
-static_assert(CHandleInfo::eOpenNonBlock     == O_NONBLOCK,  "open non-blocking");
-static_assert(CHandleInfo::eOpenDSync        == O_DSYNC,     "open data sync");
-static_assert(CHandleInfo::eOpenAsync        == O_ASYNC,     "open async");
-static_assert(CHandleInfo::eOpenDirect       == O_DIRECT,    "open direct");
-static_assert(CHandleInfo::eOpenDirectory    == O_DIRECTORY, "open directory");
-static_assert(CHandleInfo::eOpenNoAtime      == O_NOATIME,   "open no atime");
-static_assert(CHandleInfo::eOpenPath         == O_PATH,      "open path");
-static_assert(CHandleInfo::eOpenSync         == O_SYNC,      "open sync");
+static quint32 NativeToOpenFlags(quint32 Native)
+{
+	quint32 Flags = 0;
+
+	switch (Native & O_ACCMODE)
+	{
+	case O_WRONLY:	Flags |= CHandleInfo::eOpenWriteOnly; break;
+	case O_RDWR:	Flags |= CHandleInfo::eOpenReadWrite; break;
+	default:		Flags |= CHandleInfo::eOpenReadOnly; break;
+	}
+
+	if (Native & O_CLOEXEC)		Flags |= CHandleInfo::eOpenCloseOnExec;
+	if (Native & O_APPEND)		Flags |= CHandleInfo::eOpenAppend;
+	if (Native & O_NONBLOCK)	Flags |= CHandleInfo::eOpenNonBlock;
+	if (Native & O_ASYNC)		Flags |= CHandleInfo::eOpenAsync;
+	if (Native & O_DIRECT)		Flags |= CHandleInfo::eOpenDirect;
+	if (Native & O_DIRECTORY)	Flags |= CHandleInfo::eOpenDirectory;
+	if (Native & O_NOATIME)		Flags |= CHandleInfo::eOpenNoAtime;
+	if (Native & O_PATH)		Flags |= CHandleInfo::eOpenPath;
+
+	// O_SYNC is O_DSYNC plus a second bit, so it is tested whole and first.
+	if ((Native & O_SYNC) == O_SYNC)
+		Flags |= CHandleInfo::eOpenSync;
+	else if (Native & O_DSYNC)
+		Flags |= CHandleInfo::eOpenDSync;
+
+	return Flags;
+}
 
 
 CLinuxHandle::CLinuxHandle(QObject *parent)
@@ -112,7 +130,7 @@ bool CLinuxHandle::InitStaticData(quint64 Pid, quint64 Fd, const QString& Target
 		if (Key == "pos")
 			Position = Value.toULongLong();
 		else if (Key == "flags")
-			Flags = Value.toUInt(nullptr, 8); // octal, as the kernel prints it
+			Flags = NativeToOpenFlags(Value.toUInt(nullptr, 8)); // octal, as the kernel prints it
 		else if (Key == "ino" && Inode == 0)
 			Inode = Value.toULongLong();
 	}

@@ -59,7 +59,9 @@ public:
 
 	//
 	// How a descriptor was opened, on systems that describe that with open(2)
-	// flags rather than an access mask. The values are Linux's own.
+	// flags rather than an access mask. The values are Linux's on x86; other
+	// architectures number some flags differently, so an implementation
+	// translates what its kernel reports instead of passing it through.
 	//
 	enum EOpenFlag
 	{
