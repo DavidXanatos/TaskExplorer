@@ -90,6 +90,12 @@ jobs:
       # something to copy: Qt 6 will not start without libxcb-cursor, and most
       # distributions do not install it or the xcb-util family by default.
       #
+      # MinGW-w64 builds TaskHelper64.exe and TaskHelper32.exe, the Wine bridge
+      # the daemon runs inside a prefix (TaskHelper/CMakeLists.txt). Windows
+      # programs in a Linux tarball, on purpose - without them the Wine details
+      # are empty. The Configure step asks for them with TE_WINE_HELPER=ON so a
+      # runner without the compilers fails here rather than shipping without.
+      #
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -98,6 +104,7 @@ jobs:
             libx11-dev libgl1-mesa-dev libglx-dev libopengl-dev \
             libcups2-dev \
             libdw-dev libelf-dev \
+            g++-mingw-w64-x86-64 g++-mingw-w64-i686 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-util1 libxcb-xkb1 \
             libxkbcommon0 libxkbcommon-x11-0
@@ -127,7 +134,8 @@ jobs:
           echo "building with Qt ${{ matrix.qt_version }} for ${{ matrix.arch }}"
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DTE_BUNDLE_QT=ON
+            -DTE_BUNDLE_QT=ON \
+            -DTE_WINE_HELPER=ON
 
       #
       # The post-build step bundles Qt into Bin/linux-* and prints the glibc
@@ -169,6 +177,11 @@ jobs:
       - name: Verify the bundle resolves against itself
         working-directory: ${{ steps.out.outputs.dir }}
         run: |
+          for exe in TaskHelper64.exe TaskHelper32.exe; do
+            if [ ! -f "$exe" ]; then
+              echo "::error::$exe was not built - the Wine bridge is missing from the bundle"; exit 1
+            fi
+          done
           for bin in TaskExplorer TaskHelper; do
             echo "--- $bin"
             out=$(env -u LD_LIBRARY_PATH ldd "./$bin")

@@ -200,6 +200,14 @@ class COnlineUpdater : public QObject
 public:
 	COnlineUpdater(QObject* parent);
 
+	//
+	// The address of the update service, with this build's question on it.
+	//
+	// Public and static because the DynData updater wants the same reply - the
+	// "dyndata" entry of it - and fetches it itself rather than through a job.
+	//
+	static QUrl			MakeUpdateUrl(const QVariantMap& Params = QVariantMap());
+
 	void				GetUpdates(QObject* receiver, const char* member, const QVariantMap& Params = QVariantMap(), const CProgressDialogPtr& pDialog = CProgressDialogPtr());
 	void				DownloadFile(const QString& Url, QObject* receiver, const char* member, const QVariantMap& Params = QVariantMap(), const CProgressDialogPtr& pDialog = CProgressDialogPtr());
 

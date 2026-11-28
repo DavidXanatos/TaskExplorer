@@ -2,7 +2,7 @@
 #include "Buffer.h"
 //#include "../zlib/zlib.h"
 #ifdef WIN32
-#include <Windows.h>
+#include <windows.h>
 #undef min
 #undef max
 #endif

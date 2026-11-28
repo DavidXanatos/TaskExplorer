@@ -88,8 +88,15 @@ protected:
 	friend class CTokenView;
 
 	bool InitStaticData();
-	bool UpdateDynamicData(bool MonitorChange = true, bool IsOrWasRunning = false);
-	bool UpdateExtendedData();
+
+	//
+	// The defaults are the base's. Repeating them here is what gave this
+	// function a signature of its own, and with it a silent escape from being
+	// an override at all - hence the explicit override, so that drifting apart
+	// again stops the build instead of emptying a token window.
+	//
+	bool UpdateDynamicData(bool MonitorChange, bool IsOrWasRunning) override;
+	bool UpdateExtendedData() override;
 
 	QString		m_UserName;
 	QString		m_ContainerName;

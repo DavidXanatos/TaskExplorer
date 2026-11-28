@@ -282,6 +282,7 @@ void CGraphBar::AddGraph(EGraph Graph, int row, int column)
 		pPlot->AddPlot("SendL", Qt::yellow, Qt::SolidLine);
 		break;
 	case eGpuPlot:
+	case eNpuPlot:
 		pPlot->SetRagne(100);
 		break;
 	case eCpuPlot:
@@ -696,6 +697,49 @@ void CGraphBar::UpdateGraphs()
 			Text = tr("GPU=%1%").arg(MaxGpuUsage);
 			break;
 		}
+		case eNpuPlot:
+		{
+			if (!pGpuMonitor)
+				break;
+
+			//
+			// Reading the list is also what keeps the monitor collecting it,
+			// so this is called whether or not there is anything in it yet -
+			// the first tick after the plot is added comes back empty, because
+			// asking is what starts the enumeration.
+			//
+			QMap<QString, CGpuMonitor::SGpuInfo> NpuList = pGpuMonitor->GetAllNpuList();
+
+			int NpuPlotCount = I->Params["NpuPlotCount"].toInt();
+			if (NpuPlotCount != NpuList.size())
+			{
+				NpuPlotCount = 0;
+				pPlot->Clear();
+
+				pPlot->SetRagne(100);
+				QVector<QColor> Colors = theGUI->GetPlotColors();
+				foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+				{
+					pPlot->AddPlot("Npu_" + QString::number(NpuPlotCount), Colors[NpuPlotCount % Colors.size()], Qt::SolidLine, true);
+					NpuPlotCount++;
+				}
+				I->Params["NpuPlotCount"] = NpuPlotCount;
+			}
+
+			int MaxNpuUsage = 0;
+			int i = 0;
+			foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+			{
+				int NpuUsage = 100 * NpuInfo.TimeUsage;
+				Texts.append(tr("%1%").arg(NpuUsage));
+				pPlot->AddPlotPoint("Npu_" + QString::number(i), NpuUsage);
+				if (NpuUsage > MaxNpuUsage)
+					MaxNpuUsage = NpuUsage;
+				i++;
+			}
+			Text = tr("NPU=%1%").arg(MaxNpuUsage);
+			break;
+		}
 		case eCpuPlot:
 			Text = tr("CPU=%1%").arg(int(100*CCluster::GetActiveSystem()->GetCpuUsage()));
 			
@@ -806,6 +850,16 @@ void CGraphBar::CustomizeGraphs()
 	}
 	ItemChooser.AddItem(tr("Network U/D"), eNetworkPlot);
 	ItemChooser.AddItem(tr("GPU Usage"), eGpuPlot);
+	//
+	// Only where the machine actually has a neural processor - otherwise this
+	// is a box that can never fill. Choosing it is also what starts the
+	// collection; there is no separate switch for that.
+	//
+	if (CGpuMonitor* pGpuMonitor = CCluster::GetActiveSystem()->GetGpuMonitor())
+	{
+		if (pGpuMonitor->HasNpuSupport())
+			ItemChooser.AddItem(tr("NPU Usage"), eNpuPlot);
+	}
 	ItemChooser.AddItem(tr("CPU Usage"), eCpuPlot);
 
 	QVariantList ChoosenItems;
@@ -1031,6 +1085,33 @@ void CGraphBar::OnToolTipRequested(QEvent* event)
 		TextLines.append(tr("GPU Usage:"));
 		foreach(const CGpuMonitor::SGpuInfo &GpuInfo, GpuList)
 			TextLines.append(tr("    %1 usage: %2%").arg(GpuInfo.Description).arg(int(100*GpuInfo.TimeUsage)));
+		break;
+	}
+	case eNpuPlot:
+	{
+		if (!pGpuMonitor)
+			break;
+
+		QMap<QString, CGpuMonitor::SGpuInfo> NpuList = pGpuMonitor->GetAllNpuList();
+
+		TextLines.append(tr("NPU Usage:"));
+		if (NpuList.isEmpty())
+		{
+			//
+			// Either the machine has no neural processor, or the plot was only
+			// just added and the first enumeration has not come back yet.
+			//
+			TextLines.append(pGpuMonitor->HasNpuSupport()
+				? tr("    Waiting for the first sample.")
+				: tr("    No NPU found."));
+			break;
+		}
+		foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+		{
+			TextLines.append(tr("    %1 usage: %2%").arg(NpuInfo.Description).arg(int(100*NpuInfo.TimeUsage)));
+			TextLines.append(tr("        Dedicated memory: %1/%2").arg(FormatSize(NpuInfo.Memory.DedicatedUsage)).arg(FormatSize(NpuInfo.Memory.DedicatedLimit)));
+			TextLines.append(tr("        Shared memory: %1/%2").arg(FormatSize(NpuInfo.Memory.SharedUsage)).arg(FormatSize(NpuInfo.Memory.SharedLimit)));
+		}
 		break;
 	}
 	case eCpuPlot:

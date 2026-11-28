@@ -243,6 +243,25 @@ add_subdirectory(qtsingleapp)
 add_subdirectory(MiscHelpers)
 add_subdirectory(TaskExplorer)
 
+#
+# Remote, as a module nothing links.
+#
+# Built by default, and dropping it from the install is what ships a viewer
+# that only watches this machine - the executables load it if it is beside them
+# and say so if it is not. See TaskRemote/CMakeLists.txt.
+#
+option(TE_WITH_REMOTE "Build the TaskRemote module" ON)
+if (TE_WITH_REMOTE)
+    add_subdirectory(TaskRemote)
+endif()
+
+#
+# The headless pair. Both link TaskCore and CoreHelpers only - see their
+# CMakeLists for why that matters and what to check in the built binary.
+#
+add_subdirectory(TaskServer)
+add_subdirectory(TaskConsole)
+
 # The privileged worker. Qt-free, built only on Linux; see TaskHelper/CMakeLists.txt.
 add_subdirectory(TaskHelper)
 

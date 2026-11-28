@@ -33,7 +33,21 @@ TASKCORE_EXPORT bool IsFullScreenMode();
 // core has to name a phlib type to ask.
 //
 TASKCORE_EXPORT bool IsRunningUnderWow64();
+
+//
+// phlib's internal WINDOWS_* ordinal - a number like 118 that means something
+// only to a version comparison. For anything a person reads, use
+// GetWindowsVersionString().
+//
 TASKCORE_EXPORT quint32 GetWindowsVersion();
+
+//
+// The release as a human would name it, e.g. "Windows 11 Pro 25H2
+// 10.0.26300.1234". Wanted before CSystemAPI exists, which is why it is here
+// and not among its accessors.
+//
+TASKCORE_EXPORT QString GetWindowsVersionString();
+
 TASKCORE_EXPORT QString GetNtStatusMessage(quint32 Status);
 TASKCORE_EXPORT QString GetKernelVersionString();
 

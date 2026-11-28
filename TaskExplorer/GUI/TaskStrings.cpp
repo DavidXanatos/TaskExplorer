@@ -2082,6 +2082,7 @@ QString GetGpuNodeString(const CGpuMonitor::SGpuNode& Node)
 	case CGpuMonitor::eEngineCopy:				return CTaskExplorer::tr("Copy");
 	case CGpuMonitor::eEngineOverlay:			return CTaskExplorer::tr("Overlay");
 	case CGpuMonitor::eEngineCrypto:			return CTaskExplorer::tr("Crypto");
+	case CGpuMonitor::eEngineVideoCodec:		return CTaskExplorer::tr("Video Codec");
 	case CGpuMonitor::eEngineUnknown:			return CTaskExplorer::tr("Node: %1").arg(Node.Index);
 	}
 	return CTaskExplorer::tr("ERROR (%1)").arg(Node.EngineType);

@@ -1604,6 +1604,26 @@ void CTaskExplorer::OnChangePersistence(QAction* pAction)
 	CAbstractInfoEx::SetPersistenceTime(Persistence);
 }
 
+//
+// The window is on screen. Anything that was waiting for somebody to be
+// looking can be said now.
+//
+// Queued rather than done here: show() has been called but the window has not
+// painted yet, and a modal dialog opened from inside showEvent appears over a
+// half-drawn window. The single shot lands once the event loop has caught up,
+// which for the constructor's own show() is after the constructor has returned.
+//
+void CTaskExplorer::showEvent(QShowEvent *e)
+{
+	QMainWindow::showEvent(e);
+
+	// By member pointer, not SLOT(): that spelling is resolved through the
+	// meta-object at run time, so a stale moc would turn this into a warning on
+	// stderr and nothing happening.
+	if (!m_bDynDataOffered)
+		QTimer::singleShot(0, this, &CTaskExplorer::OfferDynDataUpdate);
+}
+
 void CTaskExplorer::closeEvent(QCloseEvent *e)
 {
 	if (!m_bExit)
@@ -3301,6 +3321,20 @@ void CTaskExplorer::OnCheckForUpdates()
 // so with a valid certificate the label is empty unless there is an update, and
 // the space it took goes back to the toolbar.
 //
+//
+// Asked when the driver's state has changed by some route this window cannot
+// see - the DynData update in the driver window being the one that exists.
+//
+// Only the title shows this today, through GetKernelBadge; the System Info
+// panel that also names the level rebuilds itself on its own tick. The slot
+// exists rather than the caller reaching for UpdateTitle so that whatever else
+// comes to depend on the driver's state is updated from one place.
+//
+void CTaskExplorer::UpdateDriverState()
+{
+	UpdateTitle();
+}
+
 void CTaskExplorer::UpdateLabel()
 {
 	QString PendingUpdate = theConf->GetString("Updater/PendingUpdate");

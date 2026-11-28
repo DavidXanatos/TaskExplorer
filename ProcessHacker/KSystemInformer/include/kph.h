@@ -2757,12 +2757,13 @@ NTSTATUS KphInitializeKnownDll(
     VOID
     );
 
-#ifdef IS_KTE
+#if defined(IS_KTE) && defined(_M_ARM64)
 _IRQL_requires_max_(PASSIVE_LEVEL)
 _Must_inspect_result_
 NTSTATUS KphGetProcessNtDllRtlSetBits(
+    _In_ HANDLE ProcessHandle,
     _In_ PEPROCESS Process,
-    _Out_ PVOID* RtlSetBitsAddress
+    _Outptr_result_nullonfailure_ PVOID* RtlSetBitsAddress
     );
 #endif
 

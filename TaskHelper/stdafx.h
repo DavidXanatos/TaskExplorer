@@ -18,7 +18,10 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+// MinGW (the Wine bridge build, see WineMain.cpp) has no such header and no use for it.
+#ifndef __MINGW32__
 #include <minidumpapiset.h>
+#endif
 #include <tlhelp32.h>
 
 #endif // WIN32

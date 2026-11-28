@@ -203,6 +203,7 @@
     <ClInclude Include="..\MiscHelpers\Common\VariantDefs.h" />
     <ClInclude Include="Resources\resource.h" />
     <ClInclude Include="stdafx.h" />
+    <ClInclude Include="WineBridge.inl" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="Resources\TaskHelper.ico" />

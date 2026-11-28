@@ -163,6 +163,9 @@ typedef struct _PH_TREENEW_CONTEXT
     FLOAT VScrollRemainder;
     FLOAT HScrollRemainder;
 
+    POINT GesturePanLast; // last pan location (screen coordinates)
+    LONG GesturePanRemainder; // vertical pan pixels not yet converted to rows
+
     LONG SearchMessageTime;
     PWSTR SearchString;
     ULONG SearchStringCount;
@@ -438,6 +441,12 @@ VOID PhTnpOnMouseHWheel(
     _In_ LONG CursorY
     );
 
+BOOLEAN PhTnpOnGesture(
+    _In_ HWND WindowHandle,
+    _In_ PPH_TREENEW_CONTEXT Context,
+    _In_ HGESTUREINFO GestureInfoHandle
+    );
+
 VOID PhTnpOnContextMenu(
     _In_ HWND WindowHandle,
     _In_ PPH_TREENEW_CONTEXT Context,
@@ -705,6 +714,7 @@ VOID PhTnpRestructureNodes(
 
 VOID PhTnpInsertNodeChildren(
     _In_ PPH_TREENEW_CONTEXT Context,
+    _Inout_ PPH_ARRAY Stack,
     _In_ PPH_TREENEW_NODE Node,
     _In_ ULONG Level
     );

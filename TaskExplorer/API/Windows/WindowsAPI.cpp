@@ -2950,12 +2950,10 @@ bool CWindowsAPI::InitWindowsInfo()
 		m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win8");
     // Windows 10, Windows Server 2016
 	else if (PhOsVersion.MajorVersion == 10 && PhOsVersion.MinorVersion == 0) {
-		if (PhOsVersion.BuildNumber < 22000) 
+		if (PhOsVersion.BuildNumber < 22000)
 			m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win10");
-		else {
-			PhOsVersion.MajorVersion = 11;
+		else
 			m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win11");
-		}
 	}
 	else
 		m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/WinOld");
@@ -2963,7 +2961,20 @@ bool CWindowsAPI::InitWindowsInfo()
 	//
 	// The numbers, not a sentence made of them.
 	//
+	// 22000 and up is Windows 11 as far as a reader is concerned, while the
+	// kernel still calls itself 10.0 - so the correction is made here, on the
+	// copy being reported.
+	//
+	// It used to be made by writing 11 into PhOsVersion itself, which left
+	// every later reader of that global looking at a major version no kernel
+	// has. Nothing was going wrong today - xphdata.c builds the driver's
+	// dynamic package out of it and tests for 10, but that is behind
+	// XPH_USE_DYN_DATA and not compiled - and GetWindowsVersionString() reads
+	// the same field to print the kernel's own numbers.
+	//
 	m_SystemMajor = PhOsVersion.MajorVersion;
+	if (PhOsVersion.MajorVersion == 10 && PhOsVersion.MinorVersion == 0 && PhOsVersion.BuildNumber >= 22000)
+		m_SystemMajor = 11;
 	m_SystemMinor = PhOsVersion.MinorVersion;
 	m_SystemBuildNumber = PhOsVersion.BuildNumber;
 	m_SystemReleaseId = ReleaseId;

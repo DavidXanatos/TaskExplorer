@@ -189,7 +189,15 @@ void CGetCertJob::Finish(QNetworkReply* pReply)
 	emit Certificate(Reply, m_Params);
 }
 
-void COnlineUpdater::GetUpdates(QObject* receiver, const char* member, const QVariantMap& Params, const CProgressDialogPtr& pDialog)
+//
+// The query the update service answers.
+//
+// Split out of GetUpdates because the DynData updater asks the same service the
+// same question - it is after the "dyndata" entry of the same reply - and it
+// does so with its own network manager rather than through a job, so it needs
+// the address without the machinery around it. See CTaskExplorer::UpdateDynData.
+//
+QUrl COnlineUpdater::MakeUpdateUrl(const QVariantMap& Params)
 {
 	QUrlQuery Query;
 	Query.addQueryItem("action", "update");
@@ -223,6 +231,12 @@ void COnlineUpdater::GetUpdates(QObject* receiver, const char* member, const QVa
 
 	QUrl Url("https://xanasoft.com/update.php");
 	Url.setQuery(Query);
+	return Url;
+}
+
+void COnlineUpdater::GetUpdates(QObject* receiver, const char* member, const QVariantMap& Params, const CProgressDialogPtr& pDialog)
+{
+	QUrl Url = MakeUpdateUrl(Params);
 
 	CNetworkJob* pJob = new CGetUpdatesJob(Params, this);
 	pJob->SetProgressDialog(pDialog);

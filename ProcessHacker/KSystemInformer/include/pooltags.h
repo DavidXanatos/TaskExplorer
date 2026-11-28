@@ -51,6 +51,10 @@
 #define KPH_TAG_FILE_OBJECT_NAME                '2UpK'
 #define KPH_TAG_CAPTURED_UNICODE_STRING         '3UpK'
 
+// knowndll
+
+#define KPH_TAG_KNOWNDLL_NAME                   '0KpK'
+
 // vm
 
 #define KPH_TAG_COPY_VM                         '0vpK'

@@ -115,6 +115,7 @@ set(TE_GUI
     GUI/AffinityDialog.cpp
     GUI/AffinityDialog.h
     GUI/CustomItemDelegate.h
+    GUI/DynDataUpdater.cpp
     GUI/GraphBar.cpp
     GUI/GraphBar.h
     GUI/MemoryEditor.cpp
@@ -394,7 +395,6 @@ set(TE_GUI_WIN
     # views that only have meaning on Windows
 
     GUI/DriverWindow.cpp
-    GUI/DynDataUpdater.cpp
     GUI/PlatformAbout.cpp
     GUI/DriverWindow.h
     GUI/SecurityExplorer.cpp
@@ -651,9 +651,17 @@ endif()
 # so the loader has to be told to look beside itself.
 #
 if(UNIX AND NOT APPLE)
+    # In a bundle build the bundled Qt in lib/ must come first, as for every
+    # other target (top-level CMAKE_INSTALL_RPATH); a bare "$ORIGIN" here made
+    # the GUI alone fall through to the system's Qt.
+    if(TE_BUNDLE_QT)
+        set(TE_GUI_RPATH "$ORIGIN/lib;$ORIGIN")
+    else()
+        set(TE_GUI_RPATH "$ORIGIN")
+    endif()
     set_target_properties(TaskExplorer PROPERTIES
-        BUILD_RPATH "$ORIGIN"
-        INSTALL_RPATH "$ORIGIN")
+        BUILD_RPATH "${TE_GUI_RPATH}"
+        INSTALL_RPATH "${TE_GUI_RPATH}")
 endif()
 
 target_precompile_headers(TaskCore PRIVATE stdafx.h)

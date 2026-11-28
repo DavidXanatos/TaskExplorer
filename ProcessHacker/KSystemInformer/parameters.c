@@ -26,12 +26,12 @@ typedef struct _KPH_PARAMETER
 } KPH_PARAMETER, *PKPH_PARAMETER;
 
 KPH_PROTECTED_DATA_SECTION_RO_PUSH();
-static const UNICODE_STRING KphpDefaultAltitude = RTL_CONSTANT_STRING(L"385210.7");
-static const UNICODE_STRING KphpDefaultPortName = RTL_CONSTANT_STRING(L"\\KTaskExplorer");
+DECLARE_CONST_UNICODE_STRING(KphpDefaultAltitude, L"385210.7");
+DECLARE_CONST_UNICODE_STRING(KphpDefaultPortName, L"\\KTaskExplorer");
 #ifdef IS_KTE
-static const UNICODE_STRING KphpDefaultClientPath = RTL_CONSTANT_STRING(L"");
+DECLARE_CONST_UNICODE_STRING(KphpDefaultClientPath, L"");
 #endif
-static const UNICODE_STRING KphpDefaultSystemProcessName = RTL_CONSTANT_STRING(L"TaskExplorer Kernel");
+DECLARE_CONST_UNICODE_STRING(KphpDefaultSystemProcessName, L"TaskExplorer Kernel");
 KPH_PROTECTED_DATA_SECTION_RO_POP();
 KPH_PROTECTED_DATA_SECTION_PUSH();
 PUNICODE_STRING KphAltitude = NULL;
