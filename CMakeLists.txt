@@ -251,7 +251,7 @@ add_subdirectory(TaskExplorer)
 # and say so if it is not. See TaskRemote/CMakeLists.txt.
 #
 option(TE_WITH_REMOTE "Build the TaskRemote module" ON)
-if (TE_WITH_REMOTE)
+if (TE_WITH_REMOTE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/TaskRemote/CMakeLists.txt")
     add_subdirectory(TaskRemote)
 endif()
 
@@ -259,8 +259,12 @@ endif()
 # The headless pair. Both link TaskCore and CoreHelpers only - see their
 # CMakeLists for why that matters and what to check in the built binary.
 #
-add_subdirectory(TaskServer)
-add_subdirectory(TaskConsole)
+# Not part of the public tree, so each is built only where it is present.
+foreach(_te_optional TaskServer TaskConsole)
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_te_optional}/CMakeLists.txt")
+        add_subdirectory(${_te_optional})
+    endif()
+endforeach()
 
 # The privileged worker. Qt-free, built only on Linux; see TaskHelper/CMakeLists.txt.
 add_subdirectory(TaskHelper)
