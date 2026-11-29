@@ -201,6 +201,8 @@ void CIncrementalPlot::InitCurve(SCurve& Curve)
 		Curve.uSize = m_iLimit;
 		Curve.xData = (double*)malloc(sizeof(double)*Curve.uSize);
 		Curve.yData = (double*)malloc(sizeof(double)*Curve.uSize);
+		Q_CHECK_PTR(Curve.xData);	// issue #119 - don't dereference a failed malloc
+		Q_CHECK_PTR(Curve.yData);
 
 		for (int i = 0; i < Curve.uSize; i++)
 		{
@@ -213,6 +215,8 @@ void CIncrementalPlot::InitCurve(SCurve& Curve)
 		Curve.uSize = 1;
 		Curve.xData = (double*)malloc(sizeof(double)*Curve.uSize);
 		Curve.yData = (double*)malloc(sizeof(double)*Curve.uSize);
+		Q_CHECK_PTR(Curve.xData);	// issue #119 - don't dereference a failed malloc
+		Q_CHECK_PTR(Curve.yData);
 		Curve.xData[Curve.uSize - 1] = m_Counter ? m_Counter++ : m_Timer.elapsed();
 		Curve.yData[Curve.uSize - 1] = 0;
 	}

@@ -78,8 +78,8 @@ void CBuffer::AllocBuffer(size_t uLength, bool bUsed, bool bFixed)
 
 void CBuffer::SetBuffer(void* pBuffer, size_t uSize, bool bDerived)
 {
-	if(m_pBuffer && !IsDerived())
-		delete m_pBuffer;
+	if(!IsDerived())
+		delete m_pBuffer;	// delete on a null pointer is a no-op (issue #118)
 
 	if(pBuffer == NULL)
 		Init();

@@ -178,6 +178,14 @@ void CNetworkView::Refresh()
 
 	m_HoldValues = true;
 
+	//
+	// The connected-adapter text colour follows the theme (issue #91). This used
+	// to be a hard-coded Qt::black, which is unreadable on a dark theme - every
+	// other tab leaves the colour to the palette. Disconnected stays grey, which
+	// reads on both themes.
+	//
+	const QColor NormalText = m_pNICList->GetTree()->palette().color(QPalette::Text);
+
 	QMap<QString, QTreeWidgetItem*> OldDisks;
 	for (int i = 0; i < m_pNICList->GetTree()->topLevelItemCount(); ++i)
 	{
@@ -205,7 +213,7 @@ void CNetworkView::Refresh()
 		}
 
 		for(int j=0; j < pItem->columnCount(); j++)
-			pItem->setForeground(j, NicInfo.LinkState != CNetMonitor::SNicInfo::eDisconnected ? QColor(Qt::black) : QColor(Qt::gray));
+			pItem->setForeground(j, NicInfo.LinkState != CNetMonitor::SNicInfo::eDisconnected ? NormalText : QColor(Qt::gray));
 
 		pItem->setText(eLinkSpeed, FormatRate(NicInfo.LinkSpeed / 8));
 		switch (NicInfo.LinkState)

@@ -39,7 +39,15 @@ CProcessView::CProcessView(QWidget *parent)
 	m_pStackedWidget->setLayout(m_pStackedLayout);
 	//m_pInfoLayout->addWidget(m_pStackedWidget);
 	m_pMainLayout->addWidget(m_pStackedWidget);
-	m_pStackedWidget->setMaximumHeight(200);
+	//
+	// The File header is capped so the detail tabs below keep their room. The cap
+	// was a fixed 200px, which does not scale: in the default system-DPI-aware
+	// mode Qt widget coordinates are raw device pixels, so on a HiDPI display the
+	// rows - whose font is larger - overflowed 200px and overlapped, leaving the
+	// header unusable (issue #68). Scale the cap with the font height, which
+	// tracks the DPI in both scaling modes without double-scaling (the baseline
+	// ~15px for the default UI font at 96 DPI keeps 200px there).
+	m_pStackedWidget->setMaximumHeight(200 * QFontMetrics(QApplication::font()).height() / 15);
 
 	m_pOneProcWidget = new QWidget();
 	m_pOneProcLayout = new QVBoxLayout();
@@ -206,6 +214,23 @@ CProcessView::CProcessView(QWidget *parent)
 	m_ImageType = new QLabel(tr("Image type:"));
 	m_ImageType->setMinimumWidth(100);
 	m_pProcessLayout->addWidget(m_ImageType, row++, 2);
+
+	//
+	// Where the Windows of a Wine process lives: the prefix, and the Wine build
+	// running it. Shown for every process of a prefix, wineserver included, not
+	// only for the ones with a Windows image, and hidden for everything else.
+	//
+	m_pWinePrefixLabel = new QLabel(tr("Wine prefix:"));
+	m_pProcessLayout->addWidget(m_pWinePrefixLabel, row, 0);
+	m_pWinePrefix = new QLineEdit();
+	m_pWinePrefix->setReadOnly(true);
+	m_pProcessLayout->addWidget(m_pWinePrefix, row++, 1, 1, 2);
+
+	m_pWineRunnerLabel = new QLabel(tr("Wine runner:"));
+	m_pProcessLayout->addWidget(m_pWineRunnerLabel, row, 0);
+	m_pWineRunner = new QLineEdit();
+	m_pWineRunner->setReadOnly(true);
+	m_pProcessLayout->addWidget(m_pWineRunner, row++, 1, 1, 2);
 	m_pProcessLayout->addItem(new QSpacerItem(10, 10, QSizePolicy::Minimum, QSizePolicy::Expanding), row, 0);
 	//m_pSecurityBox = new QGroupBox(tr("Security"));
 	m_pSecurityBox = new QWidget();
@@ -506,7 +531,7 @@ void CProcessView::ClearProcess()
 			Labels[i]->clear();
 	}
 
-	QLineEdit* const Edits[] = { m_pFilePath, m_pWineImage, m_pFilePathNt, m_pCmdLine,
+	QLineEdit* const Edits[] = { m_pFilePath, m_pWineImage, m_pWinePrefix, m_pWineRunner, m_pFilePathNt, m_pCmdLine,
 		m_pCurDir, m_pDesktop, m_pUserName, m_pProcessId, m_pStartedBy, m_pPEBAddress,
 		m_pAppID, m_pPackageName };
 	for (size_t i = 0; i < sizeof(Edits) / sizeof(Edits[0]); i++)
@@ -618,6 +643,35 @@ void CProcessView::ShowProcess(const CProcessPtr& pProcess)
 		//
 		if (bWine)
 			m_pWineImage->setText(Wine.ImagePath);
+
+		const bool bWineDetails = Wine.Valid && (!Wine.Prefix.isEmpty() || !Wine.Runner.isEmpty());
+		m_pWinePrefixLabel->setVisible(bWineDetails);
+		m_pWinePrefix->setVisible(bWineDetails);
+		m_pWineRunnerLabel->setVisible(bWineDetails);
+		m_pWineRunner->setVisible(bWineDetails);
+		if (bWineDetails)
+		{
+			const QString Unknown = tr("unknown");
+			QString Prefix = Wine.Prefix.isEmpty() ? Unknown : Wine.Prefix;
+
+			//
+			// What the prefix can host, from its directory layout - the same
+			// test the bridge uses to pick a helper. Only where the prefix is
+			// on this machine's disk, which over a remote connection it is not.
+			//
+			if (!Wine.Prefix.isEmpty())
+			{
+				if (QDir(Wine.Prefix + "/drive_c/windows/syswow64").exists())
+					Prefix += tr(" (64-bit)");
+				else if (QDir(Wine.Prefix + "/drive_c/windows/system32").exists())
+					Prefix += tr(" (32-bit)");
+			}
+
+			m_pWinePrefix->setText(Prefix);
+			m_pWinePrefix->setCursorPosition(0);
+			m_pWineRunner->setText(Wine.Runner.isEmpty() ? Unknown : Wine.Runner);
+			m_pWineRunner->setCursorPosition(0);
+		}
 
 		//
 		// The desktop, its DPI awareness and the user name share one row; which

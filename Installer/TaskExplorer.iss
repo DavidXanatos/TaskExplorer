@@ -80,8 +80,8 @@ Name: "{userdesktop}\TaskExplorer"; Filename: "{app}\TaskExplorer.exe"; Tasks: d
 
 [INI]
 ; Set language.
-Filename: "{localappdata}\{#MyAppName}\{#MyAppName}.ini"; Section: "Options"; Key: "UiLanguage"; String: "{code:AppLanguage|{language}}"; Check: (not IsPortable) and (not IsUpgrade)
-Filename: "{app}\{#MyAppName}.ini"; Section: "Options"; Key: "UiLanguage"; String: "{code:AppLanguage|{language}}"; Check: IsPortable
+Filename: "{localappdata}\Xanasoft\{#MyAppName}\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Check: (not IsPortable) and (not IsUpgrade)
+Filename: "{app}\x64\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Check: IsPortable
 
 
 [InstallDelete]
@@ -102,7 +102,7 @@ Filename: "{app}\TaskExplorer.exe"; Parameters: ""; Description: "Start TaskExpl
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
-Type: dirifempty; Name: "{localappdata}\{#MyAppName}"
+Type: dirifempty; Name: "{localappdata}\Xanasoft\{#MyAppName}"
 
 
 [Messages]

@@ -404,6 +404,41 @@ static ULONG NTAPI DotNetBufferCallback(
     return TRUE;
 }
 
+//
+// issue #89 / #80: crash on the .NET tab of older (.NET v4) apps.
+//
+// The CLR ETW rundown events below are parsed with pointer math driven by the
+// event's own embedded string lengths. Older runtimes can emit a short or
+// truncated rundown event; the original code never consulted
+// EVENT_RECORD::UserDataLength, so a truncated event made these reads run past
+// the end of the payload and crash (access violation). These two helpers bound
+// every variable-length read to the event payload - the same protection System
+// Informer's current DotNetTools plugin applies.
+//
+
+// Byte length of the NUL-terminated UNICODE string at Start, never scanning past
+// the end of the event payload. Returns the length in bytes, excluding the
+// terminator; if no terminator is found within the payload, returns the number
+// of bytes that remain.
+static SIZE_T DnpBoundedStrLen(_In_ PVOID Start, _In_ PVOID UserData, _In_ ULONG UserDataLength)
+{
+    PWCHAR s = (PWCHAR)Start;
+    ULONG_PTR end = (ULONG_PTR)PTR_ADD_OFFSET(UserData, UserDataLength);
+    SIZE_T bytes = 0;
+
+    while ((ULONG_PTR)s + sizeof(WCHAR) <= end && *s != 0)
+    {
+        s++;
+        bytes += sizeof(WCHAR);
+    }
+
+    return bytes;
+}
+
+// TRUE if the Size bytes at Ptr lie entirely within the event payload.
+#define DN_WITHIN(Ptr, Size, UserData, UserDataLength) \
+    ((ULONG_PTR)PTR_ADD_OFFSET((Ptr), (Size)) <= (ULONG_PTR)PTR_ADD_OFFSET((UserData), (UserDataLength)))
+
 static VOID NTAPI DotNetEventCallback(
     _In_ PEVENT_RECORD EventRecord
     )
@@ -411,6 +446,9 @@ static VOID NTAPI DotNetEventCallback(
     PASMPAGE_QUERY_CONTEXT context = (PASMPAGE_QUERY_CONTEXT)EventRecord->UserContext;
     PEVENT_HEADER eventHeader = &EventRecord->EventHeader;
     PEVENT_DESCRIPTOR eventDescriptor = &eventHeader->EventDescriptor;
+
+    if (!EventRecord->UserDataLength) // issue #89/#80: ignore empty events
+        return;
 
     if (UlongToHandle(eventHeader->ProcessId) == context->ProcessId)
     {
@@ -458,8 +496,13 @@ static VOID NTAPI DotNetEventCallback(
                     PhDereferenceObject(startupFlagsString);
                 }
 
-                if (data->CommandLine[0])
-                    node->PathText = PhCreateString(data->CommandLine);
+                // issue #89/#80: CommandLine is the variable tail - bound its
+                // scan to the event payload instead of dereferencing blindly.
+                {
+                    SIZE_T commandLineLength = DnpBoundedStrLen(data->CommandLine, EventRecord->UserData, EventRecord->UserDataLength);
+                    if (commandLineLength)
+                        node->PathText = PhCreateStringEx(data->CommandLine, commandLineLength);
+                }
 
                 PhAddItemList(context->NodeRootList, node);
             }
@@ -472,8 +515,13 @@ static VOID NTAPI DotNetEventCallback(
                 PDNA_NODE parentNode;
                 PDNA_NODE node;
 
-                appDomainNameLength = PhCountStringZ(data->AppDomainName) * sizeof(WCHAR);
-                clrInstanceID = *(PUSHORT)PTR_ADD_OFFSET(data, FIELD_OFFSET(AppDomainLoadUnloadRundown_V1, AppDomainName) + appDomainNameLength + sizeof(WCHAR) + sizeof(ULONG));
+                appDomainNameLength = DnpBoundedStrLen(data->AppDomainName, EventRecord->UserData, EventRecord->UserDataLength);
+                {
+                    PVOID clrIdPtr = PTR_ADD_OFFSET(data, FIELD_OFFSET(AppDomainLoadUnloadRundown_V1, AppDomainName) + appDomainNameLength + sizeof(WCHAR) + sizeof(ULONG));
+                    if (!DN_WITHIN(clrIdPtr, sizeof(USHORT), EventRecord->UserData, EventRecord->UserDataLength))
+                        break; // issue #89/#80: truncated event - the ID is past the payload
+                    clrInstanceID = *(PUSHORT)clrIdPtr;
+                }
 
                 // Find the CLR node to add the AppDomain node to.
                 parentNode = FindClrNode(context, clrInstanceID);
@@ -488,7 +536,11 @@ static VOID NTAPI DotNetEventCallback(
                     node->Type = DNA_TYPE_APPDOMAIN;
                     node->u.AppDomain.AppDomainID = data->AppDomainID;
                     node->u.AppDomain.AppDomainFlags = data->AppDomainFlags;
-                    node->u.AppDomain.DisplayName = PhConcatStrings2(L"AppDomain: ", data->AppDomainName);
+                    // issue #89/#80: concat from the bounded name, not the raw
+                    // (possibly unterminated) event buffer.
+                    PPH_STRING appDomainName = PhCreateStringEx(data->AppDomainName, appDomainNameLength);
+                    node->u.AppDomain.DisplayName = PhConcatStrings2(L"AppDomain: ", appDomainName->Buffer);
+                    PhDereferenceObject(appDomainName);
                     node->StructureText = node->u.AppDomain.DisplayName->sr;
                     //node->IdText = PhFormatUInt64(data->AppDomainID, FALSE);
 					node->Id = data->AppDomainID;
@@ -507,8 +559,13 @@ static VOID NTAPI DotNetEventCallback(
                 PDNA_NODE node;
                 PH_STRINGREF remainingPart;
 
-                fullyQualifiedAssemblyNameLength = PhCountStringZ(data->FullyQualifiedAssemblyName) * sizeof(WCHAR);
-                clrInstanceID = *(PUSHORT)PTR_ADD_OFFSET(data, FIELD_OFFSET(AssemblyLoadUnloadRundown_V1, FullyQualifiedAssemblyName) + fullyQualifiedAssemblyNameLength + sizeof(WCHAR));
+                fullyQualifiedAssemblyNameLength = DnpBoundedStrLen(data->FullyQualifiedAssemblyName, EventRecord->UserData, EventRecord->UserDataLength);
+                {
+                    PVOID clrIdPtr = PTR_ADD_OFFSET(data, FIELD_OFFSET(AssemblyLoadUnloadRundown_V1, FullyQualifiedAssemblyName) + fullyQualifiedAssemblyNameLength + sizeof(WCHAR));
+                    if (!DN_WITHIN(clrIdPtr, sizeof(USHORT), EventRecord->UserData, EventRecord->UserDataLength))
+                        break; // issue #89/#80: truncated event - the ID is past the payload
+                    clrInstanceID = *(PUSHORT)clrIdPtr;
+                }
 
                 // Find the AppDomain node to add the Assembly node to.
 
@@ -552,10 +609,15 @@ static VOID NTAPI DotNetEventCallback(
                 PDNA_NODE node;
 
                 moduleILPath = data->ModuleILPath;
-                moduleILPathLength = PhCountStringZ(moduleILPath) * sizeof(WCHAR);
+                moduleILPathLength = DnpBoundedStrLen(moduleILPath, EventRecord->UserData, EventRecord->UserDataLength);
                 moduleNativePath = (PWSTR)PTR_ADD_OFFSET(moduleILPath, moduleILPathLength + sizeof(WCHAR));
-                moduleNativePathLength = PhCountStringZ(moduleNativePath) * sizeof(WCHAR);
-                clrInstanceID = *(PUSHORT)PTR_ADD_OFFSET(moduleNativePath, moduleNativePathLength + sizeof(WCHAR));
+                moduleNativePathLength = DnpBoundedStrLen(moduleNativePath, EventRecord->UserData, EventRecord->UserDataLength);
+                {
+                    PVOID clrIdPtr = PTR_ADD_OFFSET(moduleNativePath, moduleNativePathLength + sizeof(WCHAR));
+                    if (!DN_WITHIN(clrIdPtr, sizeof(USHORT), EventRecord->UserData, EventRecord->UserDataLength))
+                        break; // issue #89/#80: truncated event - the ID is past the payload
+                    clrInstanceID = *(PUSHORT)clrIdPtr;
+                }
 
                 // Find the Assembly node to set the path on.
 
@@ -601,9 +663,9 @@ static VOID NTAPI DotNetEventCallback(
                     ULONG_PTR indexOfLastDot;
 
                     moduleILPath = data->ModuleILPath;
-                    moduleILPathLength = PhCountStringZ(moduleILPath) * sizeof(WCHAR);
+                    moduleILPathLength = DnpBoundedStrLen(moduleILPath, EventRecord->UserData, EventRecord->UserDataLength);
                     moduleNativePath = (PWSTR)PTR_ADD_OFFSET(moduleILPath, moduleILPathLength + sizeof(WCHAR));
-                    moduleNativePathLength = PhCountStringZ(moduleNativePath) * sizeof(WCHAR);
+                    moduleNativePathLength = DnpBoundedStrLen(moduleNativePath, EventRecord->UserData, EventRecord->UserDataLength);
 
                     if (context->ClrV2Node && (moduleILPathLength != 0 || moduleNativePathLength != 0))
                     {

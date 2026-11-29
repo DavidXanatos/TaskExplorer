@@ -201,7 +201,7 @@ finish:
 		if(revisionNumber) version += L"." + std::to_wstring(revisionNumber);
 	}
 
-	if (versionInfo)free(versionInfo);
+	free(versionInfo);	// free on a null pointer is a no-op (issue #118)
 
 	return version;
 }

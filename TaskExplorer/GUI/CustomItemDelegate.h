@@ -48,7 +48,12 @@ public:
 	QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
 	{
 		QSize size = QStyledItemDelegate::sizeHint(option, index);
-		size.setHeight(m_MaxHeight);
+		// Never force the row shorter than the content's natural height - that
+		// clipped text on HiDPI, where the style's sizeHint (icons, checkboxes,
+		// margins) scales but m_MaxHeight, derived from the font alone, did not
+		// (issue #68). On normal DPI m_MaxHeight is the taller of the two, so the
+		// compact row height is unchanged.
+		size.setHeight(qMax(size.height(), m_MaxHeight));
 		return size;
 	}
 
