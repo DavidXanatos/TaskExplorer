@@ -39,6 +39,9 @@ GUIHELPERS_EXPORT QMenu* MakeMenu(QMenu* pParent, const QString& Text, const QSt
 GUIHELPERS_EXPORT QAction* MakeAction(QMenu* pParent, const QString& Text, const QString& IconFile = "");
 GUIHELPERS_EXPORT QAction* MakeAction(QActionGroup* pGroup, QMenu* pParent, const QString& Text, const QVariant& Data);
 GUIHELPERS_EXPORT void SetPaleteTexture(QPalette& palette, QPalette::ColorRole role, const QImage& image);
+// A QCheckBox to embed in a menu through QWidgetAction, with the padding a menu
+// entry has; see CMenuCheckBox in CommonGui.cpp.
+GUIHELPERS_EXPORT class QCheckBox* MakeMenuCheckBox(const QString& Text, QWidget* pParent);
 GUIHELPERS_EXPORT QAction* MakeActionCheck(QMenu* pParent, const QString& Text, const QVariant& Data, bool bTriState);
 
 GUIHELPERS_EXPORT void SafeShow(QWidget* pWidget);

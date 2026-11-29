@@ -455,6 +455,8 @@ set(TE_CORE_LINUX
     API/Linux/LinuxWineWnd.h
     API/Linux/LinuxWineHelper.cpp
     API/Linux/LinuxWineHelper.h
+    API/Linux/LinuxPeIcon.cpp
+    API/Linux/LinuxPeIcon.h
     API/Linux/LinuxWine.cpp
     API/Linux/LinuxWine.h
     API/Linux/LinuxProcess.cpp

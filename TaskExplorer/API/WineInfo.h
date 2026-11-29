@@ -41,6 +41,17 @@ struct SWineInfo
 	QString	Prefix;
 
 	//
+	// The Wine build this process is running under, as the directory it is
+	// installed in - "/usr", or a launcher's own copy such as
+	// "~/.local/share/q4wine/runners/wine-plus-11.22-amd64". Prefixes on one
+	// machine are routinely run by different builds, and which one is the first
+	// thing to know when a program behaves in one prefix and not in another.
+	// Empty when the loader's path could not be read, as for another user's
+	// process seen without privilege.
+	//
+	QString	Runner;
+
+	//
 	// What Windows calls this process, which has nothing to do with its Linux
 	// pid - measured, 296 against 15336 for the same program. Zero until the
 	// bridge has run and paired them, and zero is not "process 0": check it

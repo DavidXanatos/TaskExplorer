@@ -378,6 +378,16 @@
         <layout class="QGridLayout" name="gridLayout_9">
          <item row="0" column="0">
           <layout class="QGridLayout" name="gridLayout_8">
+           <item row="14" column="1" colspan="2">
+            <widget class="QCheckBox" name="chkWineBridge">
+             <property name="toolTip">
+              <string>What Wine knows about its processes - their Windows process IDs, tokens, handles and windows - can only be asked from inside the prefix. With this on, a small helper (TaskHelper64.exe / TaskHelper32.exe) is started under Wine in each prefix that has programs running, as the owner of that prefix.</string>
+             </property>
+             <property name="text">
+              <string>Query Wine prefixes for Windows details (Linux)</string>
+             </property>
+            </widget>
+           </item>
            <item row="5" column="1" colspan="2">
             <widget class="QCheckBox" name="chkUnixSockets">
              <property name="toolTip">
@@ -550,7 +560,10 @@
            <item row="12" column="1">
             <widget class="QCheckBox" name="chkShow32">
              <property name="text">
-              <string>Append &quot;*32&quot; to WoW64 processes</string>
+              <string>Append &quot;*32&quot; to 32-bit processes</string>
+             </property>
+             <property name="toolTip">
+              <string>Marks 32-bit programs running on a 64-bit system: WoW64 processes on Windows, i386 programs and 32-bit Windows programs under Wine on Linux.</string>
              </property>
             </widget>
            </item>

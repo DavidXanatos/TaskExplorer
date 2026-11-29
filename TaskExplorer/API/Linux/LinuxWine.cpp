@@ -3,6 +3,7 @@
 #include "ProcFs.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 
@@ -93,7 +94,10 @@ static QString FindPrefix(quint64 Pid)
 //
 static QString FindImageInMaps(quint64 Pid, const QString& DosPath)
 {
-	const QString Wanted = DosPath.mid(DosPath.lastIndexOf('\\') + 1);
+	// The name after the last separator of either kind: the command line is a
+	// DOS path for a program Windows started and a Unix one for a program
+	// handed to wine by its Unix path - see LinuxDetectWine.
+	const QString Wanted = DosPath.mid(qMax(DosPath.lastIndexOf('\\'), DosPath.lastIndexOf('/')) + 1);
 	if (Wanted.isEmpty())
 		return QString();
 
@@ -120,6 +124,33 @@ static QString FindImageInMaps(quint64 Pid, const QString& DosPath)
 	return Best;
 }
 
+//
+// The Wine installation a loader belongs to.
+//
+// The loader lives at <root>/bin/wine or, for the preloader of a current build,
+// at <root>/lib/wine/x86_64-unix/wine-preloader; lib may also be lib64 or
+// lib/x86_64-linux-gnu. Everything up to the bin or lib component is the root.
+// Read from the path alone: asking the binary for its version would mean a
+// privileged daemon executing a file out of somebody's home directory.
+//
+static QString FindRunner(const QString& ExePath)
+{
+	if (!IsWineLoader(ExePath))
+		return QString();
+
+	const QStringList Parts = ExePath.split('/');
+	for (int i = Parts.count() - 2; i > 0; i--)
+	{
+		const QString& Part = Parts[i];
+		if (Part == "bin" || Part == "lib" || Part == "lib64" || Part == "lib32")
+		{
+			const QString Root = Parts.mid(0, i).join('/');
+			return Root.isEmpty() ? QString("/") : Root;
+		}
+	}
+	return QFileInfo(ExePath).absolutePath();
+}
+
 SWineInfo LinuxDetectWine(quint64 Pid, const QString& ExePath, const QStringList& CmdLine)
 {
 	SWineInfo Info;
@@ -138,6 +169,7 @@ SWineInfo LinuxDetectWine(quint64 Pid, const QString& ExePath, const QStringList
 
 	Info.Valid = true;
 	Info.Prefix = FindPrefix(Pid);
+	Info.Runner = FindRunner(ExePath);
 
 	if (bDosPath)
 	{
@@ -147,10 +179,50 @@ SWineInfo LinuxDetectWine(quint64 Pid, const QString& ExePath, const QStringList
 	else
 	{
 		//
-		// wineserver and the loader itself are Unix programs; they have no
-		// Windows image and saying so is better than inventing one.
+		// A program started as "wine /path/to/program.exe" keeps that Unix path
+		// as its command line - Wine converts it for the program, not for
+		// /proc. It is a Windows program all the same, and the proof is the
+		// same as above: a mapped file of that name, here one that is a PE.
+		// Measured on this project's own helper, which is started exactly so
+		// and was the one Wine process shown as wine-preloader with no icon.
 		//
-		Info.UnixImagePath = ExePath;
+		const QString Mapped = Arg0.isEmpty() ? QString() : FindImageInMaps(Pid, Arg0);
+		bool bPe = false;
+		if (!Mapped.isEmpty() && Mapped != ExePath)
+		{
+			QFile File(Mapped);
+			bPe = File.open(QIODevice::ReadOnly) && File.read(2) == "MZ";
+		}
+
+		if (bPe)
+		{
+			Info.UnixImagePath = Mapped;
+
+			//
+			// What Windows calls it: Wine maps the whole Unix tree as a drive,
+			// Z: unless the prefix was arranged otherwise, and this has to be
+			// that name - the bridge pairs the two sides by image path. Left
+			// as the Unix path where no drive of the prefix is the root.
+			//
+			Info.ImagePath = Mapped;
+			foreach(const QFileInfo& Drive, QDir(Info.Prefix + "/dosdevices").entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System))
+			{
+				const QString Name = Drive.fileName();
+				if (Name.length() == 2 && Name.at(1) == ':' && Drive.canonicalFilePath() == "/")
+				{
+					Info.ImagePath = Name.toUpper() + QString(Mapped).replace('/', '\\');
+					break;
+				}
+			}
+		}
+		else
+		{
+			//
+			// wineserver and the loader itself are Unix programs; they have no
+			// Windows image and saying so is better than inventing one.
+			//
+			Info.UnixImagePath = ExePath;
+		}
 	}
 
 	return Info;

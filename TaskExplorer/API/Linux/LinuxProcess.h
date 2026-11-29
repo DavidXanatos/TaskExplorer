@@ -57,6 +57,8 @@ public:
 
 	// ---- identity ----
 	virtual quint16			GetArchitecture() const;
+	// A 32-bit program on a 64-bit system; see IsImage32On64.
+	virtual bool			IsWoW64() const			{ QReadLocker Locker(&m_Mutex); return m_bIs32On64; }
 	virtual quint64			GetSessionID() const;
 	virtual quint16			GetSubsystem() const;
 	virtual QString			GetWorkingDirectory() const;
@@ -295,6 +297,7 @@ protected:
 	quint32					m_PeakNumberOfHandles;
 	quint64					m_StartTimeTicks;
 	bool					m_IsKernelThread;
+	bool					m_bIs32On64 = false;
 
 	QString					m_PackageName;
 	QString					m_AppId;

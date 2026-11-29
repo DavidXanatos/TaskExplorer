@@ -37,7 +37,7 @@ CProcessTree::CProcessTree(QWidget *parent)
 	this->setLayout(m_pMainLayout);
 
 	m_pProcessModel = new CProcessModel();
-	m_pProcessModel->SetUseDescr(theConf->GetInt("Options/ShowProcessDescr", 1));
+	m_pProcessModel->SetUseDescr(theConf->GetInt("Options/ShowProcessDescr", 2));
 	//connect(m_pProcessModel, SIGNAL(CheckChanged(quint64, bool)), this, SLOT(OnCheckChanged(quint64, bool)));
 	//connect(m_pProcessModel, SIGNAL(Updated()), this, SLOT(OnUpdated()));
 
@@ -347,7 +347,7 @@ void CProcessTree::OnTreeEnabled(bool bEnable)
 
 void CProcessTree::OnClear()
 {
-	m_pProcessModel->SetUseDescr(theConf->GetInt("Options/ShowProcessDescr", 1));
+	m_pProcessModel->SetUseDescr(theConf->GetInt("Options/ShowProcessDescr", 2));
 	m_pProcessModel->Clear();
 
 
@@ -391,7 +391,7 @@ void CProcessTree::AddHeaderSubMenu(QMenu* m_pHeaderMenu, const QString& Label, 
 
 	for(int i = from; i <= to; i++)
 	{
-		QCheckBox *checkBox = new QCheckBox(m_pProcessModel->GetColumHeader(i), pSubMenu);
+		QCheckBox *checkBox = MakeMenuCheckBox(m_pProcessModel->GetColumHeader(i), pSubMenu);
 		connect(checkBox, SIGNAL(stateChanged(int)), this, SLOT(OnHeaderMenu()));
 		QWidgetAction *pAction = new QWidgetAction(pSubMenu);
 		pAction->setDefaultWidget(checkBox);
@@ -408,7 +408,7 @@ void CProcessTree::OnHeaderMenu(const QPoint &point)
 		//for(int i = 1; i < m_pProcessModel->MaxColumns(); i++)
 		for(int i = CProcessModel::ePID; i <= CProcessModel::eCommandLine; i++)
 		{
-			QCheckBox *checkBox = new QCheckBox(m_pProcessModel->GetColumHeader(i), m_pHeaderMenu);
+			QCheckBox *checkBox = MakeMenuCheckBox(m_pProcessModel->GetColumHeader(i), m_pHeaderMenu);
 			connect(checkBox, SIGNAL(stateChanged(int)), this, SLOT(OnHeaderMenu()));
 			QWidgetAction *pAction = new QWidgetAction(m_pHeaderMenu);
 			pAction->setDefaultWidget(checkBox);
@@ -793,7 +793,7 @@ void CProcessTree::OnToolTipCallback(const QVariant& ID, QString& ToolTip)
         if (pProcess->IsInJob())
             Notes.append(tr("    Process is in a job."));
         if (pProcess->IsWoW64())
-            Notes.append(tr("    Process is 32-bit (WOW64)."));
+            Notes.append(tr("    Process is 32-bit on a 64-bit system."));
 
         if (!Notes.isEmpty())
         {

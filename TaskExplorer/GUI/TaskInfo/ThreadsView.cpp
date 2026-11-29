@@ -178,7 +178,7 @@ void CThreadsView::AddHeaderColumn(QMenu* pMenu, int Column)
 	if (Label.isEmpty())
 		return;
 
-	QCheckBox *checkBox = new QCheckBox(Label, pMenu);
+	QCheckBox *checkBox = MakeMenuCheckBox(Label, pMenu);
 	connect(checkBox, SIGNAL(stateChanged(int)), this, SLOT(OnHeaderMenu()));
 	QWidgetAction *pAction = new QWidgetAction(pMenu);
 	pAction->setDefaultWidget(checkBox);

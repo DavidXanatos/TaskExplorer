@@ -86,6 +86,10 @@ private:
 	// Shown only for a process running under Wine; see ShowProcess.
 	QLabel*					m_pWineImageLabel = nullptr;
 	QLineEdit*				m_pWineImage = nullptr;
+	QLabel*					m_pWinePrefixLabel = nullptr;
+	QLineEdit*				m_pWinePrefix = nullptr;
+	QLabel*					m_pWineRunnerLabel = nullptr;
+	QLineEdit*				m_pWineRunner = nullptr;
 
 	QLabel*					m_pFilePathNtLabel;
 	QLineEdit*				m_pFilePathNt;

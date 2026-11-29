@@ -47,7 +47,7 @@ AlwaysRestart=no
 LicenseFile=.\Resources\license.txt
 UsedUserAreasWarning=no
 SetupIconFile=TaskExplorerInstall.ico
-;SignTool=sha256
+SignTool=sha256
 
 ; Handled in code section as always want DirPage for portable mode.
 DisableDirPage=no
@@ -472,6 +472,217 @@ end;
 
 
 //////////////////////////////////////////////////////
+// Settings left in the program directory
+//
+// Every front end resolves its settings the same way: a file beside the
+// executable means a portable copy and is used as it stands, and otherwise the
+// per-user directory is searched - Xanasoft\TaskExplorer under Local AppData for
+// the viewer and the console, Xanasoft\TaskExplorer under ProgramData for the
+// server, which runs as a service and has no user of its own.
+//
+// Versions up to and including 1.6 never got past the first step. A constructor
+// overload picked a "this directory, no searching" form for all three programs,
+// so each of them wrote its settings next to its own executable and then found
+// them there forever after - which reads exactly like a portable installation
+// and is not one. The fix is in the programs; the files it left behind are not
+// something a program can clean up for itself, because by then they are the
+// settings it is reading.
+//
+// So setup offers to move them, once, and does nothing at all if the answer is
+// no: the rule that a file beside the executable wins is still the rule, and
+// somebody who wants a portable copy has one.
+//
+
+const
+  STRAY_SLOTS = 6;
+
+//
+// SYSTEM and the administrators, and nobody else.
+//
+// The server's file holds the key a viewer authenticates with, and ProgramData
+// hands every account read access to anything created under it. The directory
+// rather than the file, because settings are saved by writing a new file and
+// renaming it over the old one, which keeps the new file's permissions and
+// discards whatever was set on the old - the same reasoning as
+// CServerSetup::RestrictToAdministrators, which is what creates this directory
+// when the server is set up from the viewer.
+//
+// Well-known SIDs rather than names, which are localised.
+//
+procedure RestrictToAdmins(const Dir: String);
+var
+  ExecRet: Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\icacls.exe'),
+              '"' + Dir + '" /inheritance:r /grant "*S-1-5-18:(OI)(CI)F" /grant "*S-1-5-32-544:(OI)(CI)F"',
+              '', SW_HIDE, ewWaitUntilTerminated, ExecRet) or (ExecRet <> 0) then
+    Log('Config: could not restrict "' + Dir + '" to administrators.')
+  else
+    Log('Config: "' + Dir + '" is now readable by SYSTEM and administrators only.');
+end;
+
+
+function MoveStrayFile(const Source, Dest: String): Boolean;
+var
+  Backup: String;
+begin
+  if not ForceDirectories(ExtractFileDir(Dest)) then
+  begin
+    Log('Config: could not create "' + ExtractFileDir(Dest) + '".');
+    Result := False;
+    exit;
+  end;
+
+  //
+  // Something already there is older settings - what the program used before the
+  // stray file took over - and is kept rather than written over. The one being
+  // moved is the one in use, so it wins, but the other is a file somebody may
+  // want back.
+  //
+  if FileExists(Dest) then
+  begin
+    Backup := Dest + '.old';
+    DeleteFile(Backup);
+    if not RenameFile(Dest, Backup) then
+    begin
+      Log('Config: could not move "' + Dest + '" aside.');
+      Result := False;
+      exit;
+    end;
+    Log('Config: kept the previous "' + Dest + '" as "' + Backup + '".');
+  end;
+
+  Result := RenameFile(Source, Dest);
+
+  //
+  // A move across volumes, or a file something still holds open. Copying and
+  // then deleting gets there too, and leaving the copy behind if the delete
+  // fails is better than leaving the settings where they are.
+  //
+  if not Result then
+    Result := FileCopy(Source, Dest, False) and DeleteFile(Source);
+
+  if Result then
+    Log('Config: moved "' + Source + '" to "' + Dest + '".')
+  else
+    Log('Config: could not move "' + Source + '".');
+end;
+
+
+procedure MigrateStrayConfigs();
+var
+  Sources, Dests: TArrayOfString;
+  AppDir, UserDir, ConsoleDir, SharedDir: String;
+  List, Failed: String;
+  I: Integer;
+  MovedServer: Boolean;
+begin
+  //
+  // A portable installation is where these files belong, which is the whole
+  // point of one.
+  //
+  if IsPortable() then
+    exit;
+
+  AppDir := AddBackslash(ExpandConstant('{app}'));
+
+  //
+  // The same three directories the programs search, spelled the way they spell
+  // them. {localappdata} is the account running setup - which under the ordinary
+  // elevation prompt is the account that owns the settings; an installation run
+  // by a different administrator would move them into that administrator's
+  // profile instead, which is why this asks rather than acts.
+  //
+  UserDir := AddBackslash(ExpandConstant('{localappdata}\Xanasoft\TaskExplorer'));
+  ConsoleDir := AddBackslash(ExpandConstant('{localappdata}\Xanasoft\TaskConsole'));
+  SharedDir := AddBackslash(ExpandConstant('{commonappdata}\Xanasoft\TaskExplorer'));
+
+  SetArrayLength(Sources, STRAY_SLOTS);
+  SetArrayLength(Dests, STRAY_SLOTS);
+
+  //
+  // The settings and what is kept beside them: the saved process presets, the
+  // saved remote machines and the credential store all live in the settings
+  // directory and were left in the same place by the same fault. Moving the ini
+  // without them would split one set of settings across two directories.
+  //
+  // Certificate.dat is not in this list. That one belongs beside the executable
+  // by design - see CSupport::GetCertPath - and is not a stray.
+  //
+  Sources[0] := AppDir + 'TaskExplorer.ini';      Dests[0] := UserDir + 'TaskExplorer.ini';
+  Sources[1] := AppDir + 'Processes.xml';         Dests[1] := UserDir + 'Processes.xml';
+  Sources[2] := AppDir + 'Targets.xml';           Dests[2] := UserDir + 'Targets.xml';
+  Sources[3] := AppDir + 'TaskExplorerCreds.dat'; Dests[3] := UserDir + 'TaskExplorerCreds.dat';
+  Sources[4] := AppDir + 'TaskConsole.ini';       Dests[4] := ConsoleDir + 'TaskConsole.ini';
+  Sources[5] := AppDir + 'TaskServer.ini';        Dests[5] := SharedDir + 'TaskServer.ini';
+
+  List := '';
+  for I := 0 to STRAY_SLOTS - 1 do
+    if FileExists(Sources[I]) then
+      List := List + '    ' + ExtractFileName(Sources[I]) + '   ->   ' + ExtractFileDir(Dests[I]) + #13#10;
+
+  if List = '' then
+    exit;
+
+  Log('Config: settings were found in the program directory.');
+
+  //
+  // Defaults to no when there is nobody to ask. A silent update moving a user's
+  // settings out from under them without a word is worse than leaving them.
+  //
+  if SuppressibleMsgBox(
+       'Settings files were found in the installation directory:' + #13#10#13#10 +
+       List + #13#10 +
+       'Earlier versions wrote them there by mistake. A settings file kept next to the program ' +
+       'makes this a portable installation: every account on this machine shares one set of settings, ' +
+       'a program started without administrator rights cannot save to them, and the server''s file - ' +
+       'which holds the key viewers connect with - can be read by every account.' + #13#10#13#10 +
+       'Move them to the locations shown? Nothing is lost either way, and answering No keeps this ' +
+       'installation exactly as it is.',
+       mbConfirmation, MB_YESNO, IDNO) <> IDYES then
+  begin
+    Log('Config: the user chose to keep the settings in the program directory.');
+    exit;
+  end;
+
+  Failed := '';
+  MovedServer := False;
+
+  for I := 0 to STRAY_SLOTS - 1 do
+  begin
+    if not FileExists(Sources[I]) then
+      Continue;
+
+    if MoveStrayFile(Sources[I], Dests[I]) then
+    begin
+      if I = 5 then
+        MovedServer := True;
+    end
+    else
+      Failed := Failed + '    ' + Sources[I] + #13#10;
+  end;
+
+  //
+  // Only after the server's file is actually there, and whether or not this
+  // setup created the directory: an existing one may be the plain inheriting
+  // directory this fault would have produced.
+  //
+  if MovedServer then
+    RestrictToAdmins(ExpandConstant('{commonappdata}\Xanasoft\TaskExplorer'));
+
+  //
+  // Said rather than logged. A file that could not be moved is one the program
+  // will go on reading from the installation directory, and that is worth
+  // knowing before it is wondered about later.
+  //
+  if Failed <> '' then
+    SuppressibleMsgBox('These files could not be moved and were left where they are:' + #13#10#13#10 +
+                       Failed + #13#10 + 'The installation continues.',
+                       mbError, MB_OK, IDOK);
+end;
+
+
+//////////////////////////////////////////////////////
 // Installation Events
 //
 
@@ -715,6 +926,11 @@ begin
     stops the install before a single file has been touched. }
   if not StopServerDaemon(Result) then
     exit;
+
+  { Settings the old versions left in the program directory. After the daemon is
+    down, because one of the files is the one it is reading, and before a single
+    file is copied. }
+  MigrateStrayConfigs();
 
   { Handle both DLLs before file copy }
   PrepareOneDllForUpdate('AMD64\kte.dll');

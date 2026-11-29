@@ -5,6 +5,17 @@
 #include "../API/SystemAPI.h"
 #include "../API/Cluster.h"
 
+//
+// How many rows of plots the bar starts with. Two on Windows, where the default
+// set is large enough to need them; one on Linux, where it is not and a second
+// row is height taken from the process list for nothing.
+//
+#ifdef WIN32
+static const int c_DefaultGraphRows = 2;
+#else
+static const int c_DefaultGraphRows = 1;
+#endif
+
 CGraphBar::CGraphBar()
 {
 	m_Rows = 0;
@@ -35,7 +46,7 @@ CGraphBar::CGraphBar()
 	m_pLastTipGraph = NULL;
 
 
-	int Rows = theConf->GetInt("Options/GraphRows", 2);
+	int Rows = theConf->GetInt("Options/GraphRows", c_DefaultGraphRows);
 	QList<EGraph> Graphs;
 	QStringList GraphList = theConf->GetStringList("Options/Graphs");
 	if (GraphList.isEmpty())
@@ -125,7 +136,7 @@ QList<CGraphBar::EGraph> CGraphBar::GetDefaultGraphs()
 void CGraphBar::RestoreDefaultGraphs()
 {
 	DeleteGraphs();
-	AddGraphs(GetDefaultGraphs(), 2);
+	AddGraphs(GetDefaultGraphs(), c_DefaultGraphRows);
 
 	//
 	// Written out now rather than left to the destructor. The layout is

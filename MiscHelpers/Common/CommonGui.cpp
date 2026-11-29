@@ -17,6 +17,8 @@
 
 #include "stdafx.h"
 #include "Common.h"
+#include <QStylePainter>
+#include <QStyleOptionButton>
 
 //
 // SetFocus below asks the window manager to raise a window, which on Windows
@@ -279,9 +281,59 @@ QAction* MakeAction(QActionGroup* pGroup, QMenu* pParent, const QString& Text, c
 	return pAction;
 }
 
+//
+// A check box that is an entry of a menu.
+//
+// A widget put into a menu through QWidgetAction is placed at the very edge of
+// the menu's panel: the padding an ordinary entry has is drawn by the style as
+// part of the entry, and a foreign widget gets none of it. The Windows style
+// happens to leave room inside the check box itself; Fusion, Breeze and the
+// rest start the indicator at x = 0, where the panel's frame and rounded corner
+// cut into it. So this one keeps the padding itself - on the left for the
+// indicator, on the right so the longest label does not touch the frame.
+//
+// Still a QCheckBox to everybody who holds one, which is what the callers that
+// qobject_cast the action's widget need. The whole row toggles it, as a menu
+// entry does, not only the indicator and the text.
+//
+class CMenuCheckBox : public QCheckBox
+{
+public:
+	CMenuCheckBox(const QString& Text, QWidget* pParent) : QCheckBox(Text, pParent) {}
+
+	QSize sizeHint() const override			{ return QCheckBox::sizeHint() + QSize(2 * Margin(), 0); }
+	QSize minimumSizeHint() const override	{ return QCheckBox::minimumSizeHint() + QSize(2 * Margin(), 0); }
+
+protected:
+	static int Margin()
+	{
+#ifdef WIN32
+		return 0;
+#else
+		return 6;
+#endif
+	}
+
+	bool hitButton(const QPoint& Pos) const override { return rect().contains(Pos); }
+
+	void paintEvent(QPaintEvent*) override
+	{
+		QStylePainter Painter(this);
+		QStyleOptionButton Option;
+		initStyleOption(&Option);
+		Option.rect.adjust(Margin(), 0, -Margin(), 0);
+		Painter.drawControl(QStyle::CE_CheckBox, Option);
+	}
+};
+
+QCheckBox* MakeMenuCheckBox(const QString& Text, QWidget* pParent)
+{
+	return new CMenuCheckBox(Text, pParent);
+}
+
 QAction* MakeActionCheck(QMenu* pParent, const QString& Text, const QVariant& Data, bool bTriState)
 {
-	QCheckBox *checkBox = new QCheckBox(Text, pParent);
+	QCheckBox *checkBox = MakeMenuCheckBox(Text, pParent);
 	if(bTriState) checkBox->setTristate(true);
 	QWidgetAction *pAction = new QWidgetAction(pParent);
 	QObject::connect(checkBox, SIGNAL(stateChanged(int)), pAction, SLOT(trigger()));

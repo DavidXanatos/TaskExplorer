@@ -16,7 +16,7 @@ CProcessModel::CProcessModel(QObject *parent)
 	m_Root = MkNode(QVariant());
 
 	m_bUseIcons = true;
-	m_iUseDescr = 1;
+	m_iUseDescr = 2;
 
 	for (int i = 0; i < columnCount(); i++)
 	{

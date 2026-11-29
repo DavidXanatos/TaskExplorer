@@ -14,6 +14,7 @@
 #include <pwd.h>
 #include <grp.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 //
 // Asking Wine what Windows sees, by running Windows code inside the prefix.
@@ -43,6 +44,56 @@ static QString HelperPath(int Bits)
 	{
 		if (QFileInfo(Dir + "/" + Name).isFile())
 			return Dir + "/" + Name;
+	}
+	return QString();
+}
+
+//
+// The wine a prefix is actually being run with.
+//
+// Not necessarily the one on PATH. A prefix started by a launcher - q4wine,
+// Lutris, Bottles, Proton - runs under that launcher's own Wine build, and a
+// wine of any other version is turned away by the prefix's wineserver before it
+// has loaded anything: "version mismatch 979/930", exit 1, and no helper. So
+// the loader is taken from beside the wineserver that is serving the prefix.
+//
+// That wineserver is found by its working directory, which Wine names after the
+// prefix directory's device and inode: /tmp/.wine-<uid>/server-<dev>-<ino>. It
+// is the one thing that identifies the prefix without reading the environment
+// of somebody else's process, and it holds for the default prefix too, which
+// has no WINEPREFIX to read.
+//
+// Empty when there is no such wineserver or its binary cannot be seen; the
+// caller falls back to PATH, which is right for a distribution's own Wine.
+//
+static QString PrefixWine(const QString& Prefix)
+{
+	struct stat St;
+	if (::stat(Prefix.toLocal8Bit().constData(), &St) != 0)
+		return QString();
+
+	const QString Suffix = QString("/server-%1-%2").arg((qulonglong)St.st_dev, 0, 16).arg((qulonglong)St.st_ino, 0, 16);
+
+	foreach(const QString& Pid, QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+	{
+		if (!Pid.at(0).isDigit())
+			continue;
+
+		QFile Comm("/proc/" + Pid + "/comm");
+		if (!Comm.open(QIODevice::ReadOnly) || !Comm.readAll().startsWith("wineserver"))
+			continue;
+
+		if (!QFile::symLinkTarget("/proc/" + Pid + "/cwd").endsWith(Suffix))
+			continue;
+
+		const QString Server = QFile::symLinkTarget("/proc/" + Pid + "/exe");
+		if (Server.isEmpty())
+			return QString();
+
+		const QString Wine = QFileInfo(Server).absolutePath() + "/wine";
+		if (QFileInfo(Wine).isExecutable())
+			return Wine;
+		return QString();
 	}
 	return QString();
 }
@@ -246,7 +297,11 @@ bool CWineHelper::Ensure()
 	// where the daemon dies without closing anything, leaving a Wine process in
 	// somebody's prefix with nobody to answer.
 	//
-	m_pProcess->start("wine", QStringList() << Helper << "-wine-serve" << "300000");
+	QString Wine = PrefixWine(m_Prefix);
+	if (Wine.isEmpty())
+		Wine = "wine";
+
+	m_pProcess->start(Wine, QStringList() << Helper << "-wine-serve" << "300000");
 
 	if (!m_pProcess->waitForStarted(10000))
 	{

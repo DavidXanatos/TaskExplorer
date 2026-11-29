@@ -54,6 +54,8 @@ CLinuxProcess::~CLinuxProcess()
 {
 }
 
+static bool IsImage32On64(const QString& FileName);
+
 bool CLinuxProcess::InitStaticData(quint64 Pid)
 {
 	const ProcFs::SStat Stat = ProcFs::ReadStat(Pid);
@@ -161,6 +163,9 @@ bool CLinuxProcess::InitStaticData(quint64 Pid)
 	//
 	m_Wine = Wine;
 	m_FileName = (Wine.Valid && !Wine.UnixImagePath.isEmpty()) ? Wine.UnixImagePath : ExePath;
+	// Once: the image of a process does not change under it, and this is asked
+	// for every row on every refresh.
+	m_bIs32On64 = IsImage32On64(m_FileName);
 
 	m_UsedDesktop = UsedDesktop;
 
@@ -570,13 +575,16 @@ bool CLinuxProcess::ValidateParent(CProcessInfo* pParent) const
 }
 
 //
-// e_machine, from the ELF header. Reported in the same numbering CModuleInfo
-// uses for PE images so that one column reads for either kind of target; the
-// values do not overlap, so nothing has to be said about which is which.
+// The machine an image file is built for, from its header. Reported in the
+// numbering CModuleInfo uses for PE images so that one column reads for either
+// kind of target.
 //
-quint16 CLinuxProcess::GetArchitecture() const
+// Both kinds of header, because both kinds of image are run here: an ELF is the
+// ordinary case, and a process under Wine has a PE for its image - which is the
+// file GetFileName names, the loader being the same for every one of them.
+//
+static quint16 ImageMachine(const QString& FileName)
 {
-	QString FileName = GetFileName();
 	if (FileName.isEmpty())
 		return 0; // kernel thread
 
@@ -584,27 +592,79 @@ quint16 CLinuxProcess::GetArchitecture() const
 	if (!File.open(QIODevice::ReadOnly))
 		return 0;
 
-	const QByteArray Header = File.read(20);
-	if (Header.size() < 20 || !Header.startsWith("\x7f" "ELF"))
-		return 0;
+	const QByteArray Header = File.read(64);
 
-	//
-	// EI_DATA, the sixth byte, says which end the rest of the header is written
-	// from. Only little-endian machines are read here; the big-endian ones this
-	// could run on are not among the four architectures named below.
-	//
-	if (Header[5] != 1)
-		return 0;
-
-	const quint16 Machine = (quint8)Header[18] | ((quint16)(quint8)Header[19] << 8);
-	switch (Machine)
+	if (Header.size() >= 20 && Header.startsWith("\x7f" "ELF"))
 	{
-		case 3:		return CModuleInfo::eMachineI386;	// EM_386
-		case 40:	return CModuleInfo::eMachineArmNt;	// EM_ARM
-		case 62:	return CModuleInfo::eMachineAmd64;	// EM_X86_64
-		case 183:	return CModuleInfo::eMachineArm64;	// EM_AARCH64
+		//
+		// EI_DATA, the sixth byte, says which end the rest of the header is
+		// written from. Only little-endian machines are read here; the
+		// big-endian ones this could run on are not among the four
+		// architectures named below.
+		//
+		if (Header[5] != 1)
+			return 0;
+
+		const quint16 Machine = (quint8)Header[18] | ((quint16)(quint8)Header[19] << 8);
+		switch (Machine)
+		{
+			case 3:		return CModuleInfo::eMachineI386;	// EM_386
+			case 40:	return CModuleInfo::eMachineArmNt;	// EM_ARM
+			case 62:	return CModuleInfo::eMachineAmd64;	// EM_X86_64
+			case 183:	return CModuleInfo::eMachineArm64;	// EM_AARCH64
+		}
+		return 0;
+	}
+
+	if (Header.size() >= 64 && Header.startsWith("MZ"))
+	{
+		//
+		// e_lfanew at 0x3C points at "PE\0\0", and the two bytes after that
+		// signature are IMAGE_FILE_HEADER.Machine. Always little-endian.
+		//
+		const quint32 PeOffset = (quint8)Header[0x3C] | ((quint32)(quint8)Header[0x3D] << 8)
+			| ((quint32)(quint8)Header[0x3E] << 16) | ((quint32)(quint8)Header[0x3F] << 24);
+		if (!File.seek(PeOffset))
+			return 0;
+
+		const QByteArray Pe = File.read(6);
+		if (Pe.size() < 6 || !Pe.startsWith(QByteArray("PE\0\0", 4)))
+			return 0;
+
+		const quint16 Machine = (quint8)Pe[4] | ((quint16)(quint8)Pe[5] << 8);
+		switch (Machine)
+		{
+			case 0x014c:	return CModuleInfo::eMachineI386;
+			case 0x01c4:	return CModuleInfo::eMachineArmNt;
+			case 0x8664:	return CModuleInfo::eMachineAmd64;
+			case 0xAA64:	return CModuleInfo::eMachineArm64;
+		}
 	}
 	return 0;
+}
+
+quint16 CLinuxProcess::GetArchitecture() const
+{
+	return ImageMachine(GetFileName());
+}
+
+//
+// A 32-bit program on a 64-bit system: an i386 or 32-bit ARM ELF run through
+// the kernel's compat layer, or a 32-bit PE under Wine - which with Wine's own
+// WoW64 is a 64-bit Linux process all the way down and can only be told from
+// its image. What Windows calls WoW64, and what the "*32" suffix marks.
+//
+// This build is as wide as the kernel it runs on for every case that matters:
+// a 32-bit build on a 64-bit kernel would say no here, and would be wrong
+// about very little else.
+//
+static bool IsImage32On64(const QString& FileName)
+{
+	if (sizeof(void*) != 8)
+		return false;
+
+	const quint16 Machine = ImageMachine(FileName);
+	return Machine == CModuleInfo::eMachineI386 || Machine == CModuleInfo::eMachineArmNt;
 }
 
 quint64 CLinuxProcess::GetSessionID() const

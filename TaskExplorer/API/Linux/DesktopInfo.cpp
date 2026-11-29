@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "DesktopInfo.h"
+#include "LinuxPeIcon.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -364,7 +365,22 @@ QByteArray LinuxExecutableIcon(const QString& ExePath, int PreferredSize)
 	Locker.unlock();
 
 	const SDesktopEntry Entry = LinuxDesktopEntry(ExePath);
-	const QByteArray Icon = Entry.Valid ? LinuxResolveIcon(Entry.Icon, PreferredSize) : QByteArray();
+	QByteArray Icon = Entry.Valid ? LinuxResolveIcon(Entry.Icon, PreferredSize) : QByteArray();
+
+	//
+	// A Windows program under Wine: its image is a PE file with its icon inside
+	// it, and nothing in the desktop database knows about it. Told by the two
+	// bytes every PE starts with, so an ELF costs one short read here.
+	//
+	if (Icon.isEmpty())
+	{
+		QFile File(ExePath);
+		if (File.open(QIODevice::ReadOnly) && File.read(2) == "MZ")
+		{
+			File.close();
+			Icon = LinuxPeIcon(ExePath, PreferredSize);
+		}
+	}
 
 	Locker.relock();
 	Cache.insert(ExePath, Icon);

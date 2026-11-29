@@ -94,6 +94,29 @@ CSettingsWindow::CSettingsWindow(QWidget *parent)
 		ui.tabWidget->setTabEnabled(Index, false);
 		ui.tabWidget->setTabToolTip(Index, tr("This installation cannot connect to other machines: %1")
 			.arg(CRemoteLoader::GetError()));
+
+		//
+		// And the Certificate tab with it, for the same reason and one more:
+		// the certificate unlocks nothing but what TaskRemote does, and it is
+		// TaskRemote that reads and verifies it - without the module there is
+		// nothing here that could say whether one is valid. Greyed, not hidden,
+		// like the page above.
+		//
+		const int Cert = ui.tabsSupport->indexOf(ui.tabCert);
+		ui.tabsSupport->setTabEnabled(Cert, false);
+		ui.tabsSupport->setTabToolTip(Cert, tr("A supporter certificate unlocks connecting to other machines, "
+											   "which this installation cannot do: %1").arg(CRemoteLoader::GetError()));
+		if (ui.tabsSupport->currentIndex() == Cert)
+		{
+			for (int i = 0; i < ui.tabsSupport->count(); i++)
+			{
+				if (ui.tabsSupport->isTabEnabled(i))
+				{
+					ui.tabsSupport->setCurrentIndex(i);
+					break;
+				}
+			}
+		}
 	}
 	else if (!CRemoteLoader::CertificateState())
 	{
@@ -238,6 +261,15 @@ CSettingsWindow::CSettingsWindow(QWidget *parent)
 	// which is where one reaches for it while looking at a list.
 	//
 	ui.chkUnixSockets->setChecked(theConf->GetBool("Options/ShowUnixSockets", false));
+	//
+	// Off by default as well: it starts a Wine process in somebody's prefix,
+	// which a task manager should not do merely because it was started. Without
+	// this box there was no way to turn it on short of editing the ini.
+	//
+	ui.chkWineBridge->setChecked(theConf->GetBool("Options/UseWineBridge", false));
+#ifdef WIN32
+	ui.chkWineBridge->setVisible(false);
+#endif
 	ui.chkReverseDns->setChecked(theConf->GetBool("Options/UserReverseDns", false));
 
 	ui.chkUndecorate->setChecked(theConf->GetBool("Options/DbgHelpUndecorate", true));
@@ -275,7 +307,7 @@ CSettingsWindow::CSettingsWindow(QWidget *parent)
 	ui.processName->addItem(tr("Description (Binary name)"), 1);
 	ui.processName->addItem(tr("Binary name (Description)"), 2);
 	ui.processName->addItem(tr("Binary name only"), 0);
-	ui.processName->setCurrentIndex(ui.processName->findData(theConf->GetInt("Options/ShowProcessDescr", 1)));
+	ui.processName->setCurrentIndex(ui.processName->findData(theConf->GetInt("Options/ShowProcessDescr", 2)));
 
 	ui.chkParents->setChecked(theConf->GetBool("Options/EnableParentRetention", true));
 	//
@@ -454,6 +486,7 @@ void CSettingsWindow::apply()
 	theConf->SetValue("Options/ShowLanPlot", ui.chkLanPlot->isChecked());
 	theConf->SetValue("Options/MonitorDnsCache", ui.chkSmartDns->isChecked());
 	theConf->SetValue("Options/ShowUnixSockets", ui.chkUnixSockets->isChecked());
+	theConf->SetValue("Options/UseWineBridge", ui.chkWineBridge->isChecked());
 	theConf->SetValue("Options/UserReverseDns", ui.chkReverseDns->isChecked());
 
 
