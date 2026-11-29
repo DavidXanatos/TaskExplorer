@@ -12,6 +12,8 @@ Handled automatically by `deploy-linux.sh`, which runs as a post-build step, so
 ```
 TaskExplorer            RPATH $ORIGIN/lib
 TaskHelper              RPATH $ORIGIN/lib
+TaskHelper64.exe        the Wine bridge, run under wine inside a prefix
+TaskHelper32.exe        the same for 32-bit prefixes and processes
 qt.conf                 points Qt at ./plugins
 lib/                    Qt, ICU, libstdc++, elfutils, xcb-util, …
 plugins/platforms/      libqxcb.so
@@ -21,6 +23,15 @@ plugins/imageformats/   …
 `$ORIGIN` is expanded by the loader to the directory holding the executable, so
 the bundle works from wherever it is unpacked — no wrapper script, no
 `LD_LIBRARY_PATH`.
+
+The two `.exe` files are Windows programs and belong there: what Wine knows
+about a process (its Windows pid, token, handles, windows) can only be asked from
+inside the prefix, so the daemon runs one of them under `wine`. They are built by
+the same CMake build with MinGW-w64 when it is installed (`g++-mingw-w64-x86-64`
+and `g++-mingw-w64-i686` on Debian/Ubuntu); without it the build still succeeds
+and only the Wine details are missing. `-DTE_WINE_HELPER=ON` turns a missing
+compiler into a configure error, `OFF` skips them. They are statically linked and
+have no glibc dependency, so they do not affect the floor discussed below.
 
 Two details that are easy to get wrong:
 

@@ -142,11 +142,16 @@ private:
 	QPushButton*			m_pPermissions;
 
 	//QGroupBox*				m_pAppBox;
-	QWidget*				m_pAppBox;
-	QGridLayout*			m_pAppLayout;
+	//
+	// Built only where this machine is Windows (see the constructor), and
+	// ClearProcess walks them on every platform - so they start out null rather
+	// than as whatever was in the memory.
+	//
+	QWidget*				m_pAppBox = nullptr;
+	QGridLayout*			m_pAppLayout = nullptr;
 
-	QLineEdit*				m_pAppID;
-	QLineEdit*				m_pPackageName;
+	QLineEdit*				m_pAppID = nullptr;
+	QLineEdit*				m_pPackageName = nullptr;
 	//QLineEdit*				m_pPackageDataDir;
 
 	CServicesView*			m_pServiceView;

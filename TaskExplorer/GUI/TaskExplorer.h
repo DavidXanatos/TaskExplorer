@@ -166,6 +166,29 @@ public:
 
 	static STATUS		UpdateDynData(const QString& AppDir);
 
+	//
+	// How loading the kernel driver went, handed over by the entry point.
+	//
+	// Kept because the offer to fix it is no longer made where the loading
+	// happens: see OfferDynDataUpdate.
+	//
+	static void			SetDriverLoadStatus(const STATUS& Status);
+
+	//
+	// The two DynData settings the driver window offers, named here so the
+	// window and the updater cannot disagree about the spelling.
+	//
+	// DYNDATA_AUTO: fetch without asking, when the driver turns out not to know
+	// this kernel. DYNDATA_NO_PROMPT: do not bring it up at all. DYNDATA_SOURCE:
+	// which source is asked first, "SI" or "TE"; the other is the fallback.
+	//
+	// The first two are the two standing answers to the same question, and AUTO
+	// wins if both are set - see OfferDynDataUpdate.
+	//
+	static const char*	SETTING_DYNDATA_AUTO;
+	static const char*	SETTING_DYNDATA_NO_PROMPT;
+	static const char*	SETTING_DYNDATA_SOURCE;
+
 	// the platform layer's own credits dialog
 	static void			ShowPlatformAbout(QWidget* parent);
 
@@ -239,11 +262,51 @@ public slots:
 
 	void				UpdateLabel();
 
+	//
+	// The driver's state changed under us - DynData was loaded, or the driver
+	// was taken down - so whatever reports it has to be asked again.
+	//
+	// Nothing polls for this: the title badge is built when something happens
+	// that could have changed it, and a DynData update from the driver window
+	// is one of those things that is not otherwise visible from here. See
+	// CDriverWindow::GetDynData.
+	//
+	void				UpdateDriverState();
+
+	//
+	// Offer to fetch DynData, if the driver was refused it for this kernel.
+	//
+	// Asked the first time the window is on screen and once per run, not at
+	// startup. A copy started with -autorun has no window and nobody in front
+	// of it, and a modal question there is one asked of an empty desk: it waits
+	// in the tray until somebody opens the program anyway, or gets answered by
+	// whoever walks past. Implemented in DynDataUpdater.cpp beside the update
+	// it offers.
+	//
+	void				OfferDynDataUpdate();
+
+	//
+	// Offer to restart, after DynData has been loaded into a driver that is
+	// already running.
+	//
+	// The driver settles how far it trusts a process when the process is
+	// created, and without this kernel's offsets it cannot carry out the checks
+	// that earn the top level - so loading them now does nothing for the
+	// process that is already here. Only a restart does. Does nothing when the
+	// level is already the maximum, which is the case where there was nothing
+	// to earn. Implemented in DynDataUpdater.cpp.
+	//
+	void				OfferRestartForDriver();
+
 	void				OpenTaskInfoWnd(quint64 PID);
 
 protected:
 	void				timerEvent(QTimerEvent* pEvent);
 	void				closeEvent(QCloseEvent *e);
+	void				showEvent(QShowEvent *e);
+
+	// Whether OfferDynDataUpdate has had its one go this run.
+	bool				m_bDynDataOffered = false;
 	//quint16				m_uTimerCounter;
 	int					m_uTimerID;
 	quint64				m_LastTimer;
@@ -259,6 +322,12 @@ private slots:
 	void				ApplyOptions();
 
 	void				OnStatusMessage(const QString& Message);
+
+	//
+	// The saved machines being connected at startup. See CCluster::ConnectingTo.
+	//
+	void				OnConnectingTo(const QString& Name, int Index, int Count);
+	void				OnConnectRunFinished(int Connected, int Count, const QString& Name);
 
 	void				OnRun();
 	void				OnRunAs();

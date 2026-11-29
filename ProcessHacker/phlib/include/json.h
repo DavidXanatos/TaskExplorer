@@ -107,6 +107,13 @@ PhGetJsonInt64Object(
     );
 
 PHLIBAPI
+DOUBLE
+NTAPI
+PhGetJsonDoubleObject(
+    _In_ PVOID Object
+    );
+
+PHLIBAPI
 PVOID
 NTAPI
 PhCreateJsonObject(
@@ -162,6 +169,14 @@ PhAddJsonObjectValue(
     _In_ PVOID Object,
     _In_ PCSTR Key,
     _In_ PVOID Value
+    );
+
+PHLIBAPI
+VOID
+NTAPI
+PhRemoveJsonObject(
+    _In_ PVOID Object,
+    _In_ PCSTR Key
     );
 
 PHLIBAPI
@@ -226,6 +241,13 @@ PhAddJsonObjectDouble(
     _In_ PVOID Object,
     _In_ PCSTR Key,
     _In_ DOUBLE Value
+    );
+
+PHLIBAPI
+PVOID
+NTAPI
+PhCreateJsonStringObject(
+    _In_ PCSTR Value
     );
 
 PHLIBAPI

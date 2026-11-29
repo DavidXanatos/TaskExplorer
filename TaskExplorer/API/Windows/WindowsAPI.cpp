@@ -1573,7 +1573,28 @@ bool CWindowsAPI::UpdateProcessList()
 			CProcessPtr &pProcessRef = m_ProcessMap[UID];
 			if (pProcessRef.isNull()) // sometimes the proces was added already by sys mon or etw mon so only create one if non is listed
 			{
-				pProcessRef = QSharedPointer<CWinProcess>(new CWinProcess());
+				//
+				// Destroyed through deleteLater, like the system that collects them.
+				//
+				// These objects live in their collector's thread and are called into from it -
+				// UpdateHandles, UpdateThreads, UpdateModules, a stack trace - while the
+				// references to them are held by views and models in the interface thread. So
+				// the last reference is very often dropped on the *other* thread: a panel is
+				// told to show something else, a machine goes away and its rows are pruned, and
+				// a QSharedPointer with the default deleter then runs the destructor right
+				// there, in the interface thread, possibly while the collector's thread is
+				// inside one of these objects.
+				//
+				// Qt removes an object's pending events when it is destroyed, which covers a
+				// call that has not started. It cannot cover one that has: by then the event has
+				// been taken off the queue and the slot is running against memory the other
+				// thread is about to free. That is a crash inside a member function with a
+				// "this" that still looks entirely plausible.
+				//
+				// deleteLater posts the destruction to the object's own thread instead, where it
+				// runs between events rather than during one.
+				//
+				pProcessRef = QSharedPointer<CWinProcess>(new CWinProcess(), &QObject::deleteLater);
 				pProcessRef->SetSystem(sharedFromThis());
 				m_ProcessByPID[ProcessID] = pProcessRef;
 			}
@@ -1844,7 +1865,8 @@ QSharedPointer<CWinProcess> CWindowsAPI::TryAddProcessByID_NoLock(quint64 Proces
 	if(pProcess) // just in case between CSystemAPI::GetProcessByID and QWriteLocker something happened
 		return pProcess;
 
-	pProcess = QSharedPointer<CWinProcess>(new CWinProcess());
+	// Destroyed through deleteLater; see the note in UpdateProcessList.
+	pProcess = QSharedPointer<CWinProcess>(new CWinProcess(), &QObject::deleteLater);
 	pProcess->SetSystem(sharedFromThis());
 	pProcess->moveToThread(this->thread());
 	pProcess->InitStaticData(ProcessId);
@@ -2928,12 +2950,10 @@ bool CWindowsAPI::InitWindowsInfo()
 		m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win8");
     // Windows 10, Windows Server 2016
 	else if (PhOsVersion.MajorVersion == 10 && PhOsVersion.MinorVersion == 0) {
-		if (PhOsVersion.BuildNumber < 22000) 
+		if (PhOsVersion.BuildNumber < 22000)
 			m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win10");
-		else {
-			PhOsVersion.MajorVersion = 11;
+		else
 			m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/Win11");
-		}
 	}
 	else
 		m_SystemIcon = CWinHelper__ReadResource(":/WinLogos/WinOld");
@@ -2941,7 +2961,20 @@ bool CWindowsAPI::InitWindowsInfo()
 	//
 	// The numbers, not a sentence made of them.
 	//
+	// 22000 and up is Windows 11 as far as a reader is concerned, while the
+	// kernel still calls itself 10.0 - so the correction is made here, on the
+	// copy being reported.
+	//
+	// It used to be made by writing 11 into PhOsVersion itself, which left
+	// every later reader of that global looking at a major version no kernel
+	// has. Nothing was going wrong today - xphdata.c builds the driver's
+	// dynamic package out of it and tests for 10, but that is behind
+	// XPH_USE_DYN_DATA and not compiled - and GetWindowsVersionString() reads
+	// the same field to print the kernel's own numbers.
+	//
 	m_SystemMajor = PhOsVersion.MajorVersion;
+	if (PhOsVersion.MajorVersion == 10 && PhOsVersion.MinorVersion == 0 && PhOsVersion.BuildNumber >= 22000)
+		m_SystemMajor = 11;
 	m_SystemMinor = PhOsVersion.MinorVersion;
 	m_SystemBuildNumber = PhOsVersion.BuildNumber;
 	m_SystemReleaseId = ReleaseId;

@@ -915,6 +915,7 @@ bool IsOnARM64()
 }
 
 bool g_KsiDynDataLoaded = false;
+ULONG g_KsiClientProtectionLevel = 0;
 
 STATUS KsiActivateDynData(const QString& FileName, _In_ KPH_LEVEL Level)
 {
@@ -1190,7 +1191,8 @@ STATUS InitKSI(const QString& AppDir)
 				KsiEnableUnloadProtection = TRUE;
 		}
 
-		switch (theConf->GetInt("OptionsKSI/ClientProcessProtectionLevel", 0))
+		int clientProtectionLevel = theConf->GetInt("OptionsKSI/ClientProcessProtectionLevel", 0);
+		switch (clientProtectionLevel)
 		{
 		case 2:
 			process |= (PROCESS_VM_READ | PROCESS_QUERY_INFORMATION);
@@ -1206,7 +1208,13 @@ STATUS InitKSI(const QString& AppDir)
 		}
 
 		if (process != 0 || thread != 0)
+		{
 			KphStripProtectedProcessMasks(NtCurrentProcess(), process, thread);
+			// Remember that outside openers are now being refused: the seclogon
+			// service cannot open us either, so the in-process run-as path
+			// (CreateProcessWithLogonW) would fail. RunProgramAs checks this.
+			g_KsiClientProtectionLevel = (ULONG)clientProtectionLevel;
+		}
 	}
 
 	//PhInformerActivate();
@@ -1333,7 +1341,7 @@ PPH_STRING KsiGetKernelVersionString(VOID)
 
 		if (fileName = KsiGetKernelFileName())
 		{
-			if (PhInitializeImageVersionInfoEx(&versionInfo, &fileName->sr, FALSE))
+			if (NT_SUCCESS(PhInitializeImageVersionInfoEx(&versionInfo, &fileName->sr, FALSE)))
 			{
 				KsiKernelVersion = versionInfo.FileVersion;
 
@@ -1374,6 +1382,63 @@ bool IsRunningUnderWow64()
 quint32 GetWindowsVersion()
 {
 	return (quint32)WindowsVersion;
+}
+
+QString GetWindowsVersionString()
+{
+	//
+	// Pieced together, because no single place has all of it:
+	//
+	//  - ProductName carries the edition, but on Windows 11 it still reads
+	//    "Windows 10 ..."; Microsoft never rewrote it for the 22000 builds and
+	//    winver does the same correction this does.
+	//  - DisplayVersion carries the half-year name ("25H2") and exists from
+	//    20H2 on. Before that it was ReleaseId, which from 20H2 on is frozen at
+	//    "2009" and so is only consulted as a fallback.
+	//  - Only the numbers identify a kernel, and UBR holds the fourth of them,
+	//    which is the part a DynData mismatch usually turns on.
+	//
+	QString Name;
+	QString Display;
+	ULONG ubr = 0;
+
+	HANDLE keyHandle;
+	static PH_STRINGREF currentVersion = PH_STRINGREF_INIT(L"Software\\Microsoft\\Windows NT\\CurrentVersion");
+	if (NT_SUCCESS(PhOpenKey(&keyHandle, KEY_READ, PH_KEY_LOCAL_MACHINE, &currentVersion, 0)))
+	{
+		Name = CastPhString(PhQueryRegistryStringZ(keyHandle, L"ProductName")).trimmed();
+
+		Display = CastPhString(PhQueryRegistryStringZ(keyHandle, L"DisplayVersion")).trimmed();
+		if (Display.isEmpty())
+			Display = CastPhString(PhQueryRegistryStringZ(keyHandle, L"ReleaseId")).trimmed();
+
+		ubr = PhQueryRegistryUlongZ(keyHandle, L"UBR");
+		if (ubr == ULONG_MAX)
+			ubr = 0;
+
+		NtClose(keyHandle);
+	}
+
+	//
+	// Build 22000 is where Windows 11 starts. Asked of the build rather than of
+	// the major version, which is 10 on both and stays 10 here: the numbers
+	// below are the kernel's own and "11.0" is not a kernel that exists.
+	//
+	if (Name.isEmpty())
+		Name = PhOsVersion.BuildNumber >= 22000 ? "Windows 11" : "Windows";
+	else if (PhOsVersion.BuildNumber >= 22000)
+		Name.replace("Windows 10", "Windows 11");
+
+	QString Version = QString("%1.%2.%3")
+		.arg(PhOsVersion.MajorVersion)
+		.arg(PhOsVersion.MinorVersion)
+		.arg(PhOsVersion.BuildNumber);
+	if (ubr)
+		Version += QString(".%1").arg(ubr);
+
+	if (Display.isEmpty())
+		return QString("%1 %2").arg(Name).arg(Version);
+	return QString("%1 %2 %3").arg(Name).arg(Display).arg(Version);
 }
 
 QString GetNtStatusMessage(quint32 Status)

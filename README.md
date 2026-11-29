@@ -14,6 +14,10 @@ By double-clicking a process, you can open the **Task Info Panels** in a separat
 
 For users who need more screen space, the **System Info Panel** can be fully collapsed or opened in a separate window, maximizing the available area for the task panels.
 
+## Demo Video
+
+[![Watch the TaskExplorer demo (2 min)](https://img.youtube.com/vi/XVCBmoemSPA/maxresdefault.jpg)](https://www.youtube.com/watch?v=XVCBmoemSPA)
+
 ## Screen Shots
 
 ![image](./.github/images/thread_view.png)

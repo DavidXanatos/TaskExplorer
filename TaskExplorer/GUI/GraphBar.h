@@ -67,6 +67,7 @@ private:
 		eCpuPlot,
 		// Pressure Stall Information; Linux only, there is no Windows analogue.
 		ePressurePlot,
+		eNpuPlot,
 		eCount
 	};
 

@@ -282,6 +282,7 @@ void CGraphBar::AddGraph(EGraph Graph, int row, int column)
 		pPlot->AddPlot("SendL", Qt::yellow, Qt::SolidLine);
 		break;
 	case eGpuPlot:
+	case eNpuPlot:
 		pPlot->SetRagne(100);
 		break;
 	case eCpuPlot:
@@ -342,11 +343,14 @@ void CGraphBar::UpdateGraphs()
 		switch (I->Type)
 		{
 		case eMemoryPlot:
-			Text = tr("Memory=%1%").arg(CCluster::GetActiveSystem()->GetInstalledMemory() ? (int)100*CCluster::GetActiveSystem()->GetPhysicalUsed()/CCluster::GetActiveSystem()->GetInstalledMemory() : 0);
-			pPlot->SetRagne(CCluster::GetActiveSystem()->GetMemoryLimit());
-			pPlot->AddPlotPoint("Commited", CCluster::GetActiveSystem()->GetCommitedMemory());
-			pPlot->AddPlotPoint("Swapped", CCluster::GetActiveSystem()->GetPhysicalUsed() + CCluster::GetActiveSystem()->GetSwapedOutMemory());
-			pPlot->AddPlotPoint("Cache", CCluster::GetActiveSystem()->GetCacheMemory());
+		{
+			CSystemPtr pSystem = CCluster::GetActiveSystem();
+
+			const quint64 Installed = pSystem->GetInstalledMemory();
+			const quint64 Commited  = pSystem->GetCommitedMemory();
+			const quint64 Cache     = pSystem->GetCacheMemory();
+			const quint64 Swapped   = pSystem->GetPhysicalUsed() + pSystem->GetSwapedOutMemory();
+
 			//
 			// What "physical used" already accounts for differs by system.
 			//
@@ -357,12 +361,47 @@ void CGraphBar::UpdateGraphs()
 			// PhysicalUsed excludes the standby list and CacheMemory is the
 			// much smaller resident kernel cache, so the subtraction is right.
 			//
-			if (CCluster::GetActiveSystem()->GetOsType() == CSystemAPI::eOsWindows)
-				pPlot->AddPlotPoint("Physical", CCluster::GetActiveSystem()->GetPhysicalUsed() - CCluster::GetActiveSystem()->GetCacheMemory());
-			else
-				pPlot->AddPlotPoint("Physical", CCluster::GetActiveSystem()->GetPhysicalUsed());
-			pPlot->AddPlotPoint("Limit", CCluster::GetActiveSystem()->GetInstalledMemory());
+			const bool IsWindows = (pSystem->GetOsType() == CSystemAPI::eOsWindows);
+			const quint64 Physical = (IsWindows && pSystem->GetPhysicalUsed() > Cache)
+				? pSystem->GetPhysicalUsed() - Cache
+				: pSystem->GetPhysicalUsed();
+
+			Text = tr("Memory=%1%").arg(Installed ? (int)(100 * pSystem->GetPhysicalUsed() / Installed) : 0);
+
+			//
+			// The scale has to cover every series drawn, which the commit limit
+			// alone does not.
+			//
+			// On Windows it would: the commit limit is RAM plus the page file,
+			// so it sits above the installed memory that the "Limit" line marks.
+			// Linux's CommitLimit is a different quantity - the *overcommit*
+			// limit, swap plus vm.overcommit_ratio percent of RAM, which at the
+			// default 50 comes to roughly half of MemTotal. Using it as the
+			// ceiling put the Limit line at ~190% of full scale and the filled
+			// Cache curve above 100%, so the graph painted solid to the top and
+			// showed nothing. It is not even a bound: in the default heuristic
+			// mode the kernel does not enforce it, and Committed_AS passes it
+			// routinely.
+			//
+			// Taking the largest of what is actually plotted is right on both:
+			// on Windows the commit limit still wins and nothing changes, and
+			// on Linux the axis lands on installed memory, which is what the
+			// Limit line is for.
+			//
+			quint64 Range = pSystem->GetMemoryLimit();
+			Range = qMax(Range, Installed);
+			Range = qMax(Range, Commited);
+			Range = qMax(Range, qMax(Cache, Swapped));
+			if (Range)
+				pPlot->SetRagne((double)Range);
+
+			pPlot->AddPlotPoint("Commited", Commited);
+			pPlot->AddPlotPoint("Swapped", Swapped);
+			pPlot->AddPlotPoint("Cache", Cache);
+			pPlot->AddPlotPoint("Physical", Physical);
+			pPlot->AddPlotPoint("Limit", Installed);
 			break;
+		}
 		case eGpuMemPlot:
 		{
 			//
@@ -658,6 +697,49 @@ void CGraphBar::UpdateGraphs()
 			Text = tr("GPU=%1%").arg(MaxGpuUsage);
 			break;
 		}
+		case eNpuPlot:
+		{
+			if (!pGpuMonitor)
+				break;
+
+			//
+			// Reading the list is also what keeps the monitor collecting it,
+			// so this is called whether or not there is anything in it yet -
+			// the first tick after the plot is added comes back empty, because
+			// asking is what starts the enumeration.
+			//
+			QMap<QString, CGpuMonitor::SGpuInfo> NpuList = pGpuMonitor->GetAllNpuList();
+
+			int NpuPlotCount = I->Params["NpuPlotCount"].toInt();
+			if (NpuPlotCount != NpuList.size())
+			{
+				NpuPlotCount = 0;
+				pPlot->Clear();
+
+				pPlot->SetRagne(100);
+				QVector<QColor> Colors = theGUI->GetPlotColors();
+				foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+				{
+					pPlot->AddPlot("Npu_" + QString::number(NpuPlotCount), Colors[NpuPlotCount % Colors.size()], Qt::SolidLine, true);
+					NpuPlotCount++;
+				}
+				I->Params["NpuPlotCount"] = NpuPlotCount;
+			}
+
+			int MaxNpuUsage = 0;
+			int i = 0;
+			foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+			{
+				int NpuUsage = 100 * NpuInfo.TimeUsage;
+				Texts.append(tr("%1%").arg(NpuUsage));
+				pPlot->AddPlotPoint("Npu_" + QString::number(i), NpuUsage);
+				if (NpuUsage > MaxNpuUsage)
+					MaxNpuUsage = NpuUsage;
+				i++;
+			}
+			Text = tr("NPU=%1%").arg(MaxNpuUsage);
+			break;
+		}
 		case eCpuPlot:
 			Text = tr("CPU=%1%").arg(int(100*CCluster::GetActiveSystem()->GetCpuUsage()));
 			
@@ -768,6 +850,16 @@ void CGraphBar::CustomizeGraphs()
 	}
 	ItemChooser.AddItem(tr("Network U/D"), eNetworkPlot);
 	ItemChooser.AddItem(tr("GPU Usage"), eGpuPlot);
+	//
+	// Only where the machine actually has a neural processor - otherwise this
+	// is a box that can never fill. Choosing it is also what starts the
+	// collection; there is no separate switch for that.
+	//
+	if (CGpuMonitor* pGpuMonitor = CCluster::GetActiveSystem()->GetGpuMonitor())
+	{
+		if (pGpuMonitor->HasNpuSupport())
+			ItemChooser.AddItem(tr("NPU Usage"), eNpuPlot);
+	}
 	ItemChooser.AddItem(tr("CPU Usage"), eCpuPlot);
 
 	QVariantList ChoosenItems;
@@ -993,6 +1085,33 @@ void CGraphBar::OnToolTipRequested(QEvent* event)
 		TextLines.append(tr("GPU Usage:"));
 		foreach(const CGpuMonitor::SGpuInfo &GpuInfo, GpuList)
 			TextLines.append(tr("    %1 usage: %2%").arg(GpuInfo.Description).arg(int(100*GpuInfo.TimeUsage)));
+		break;
+	}
+	case eNpuPlot:
+	{
+		if (!pGpuMonitor)
+			break;
+
+		QMap<QString, CGpuMonitor::SGpuInfo> NpuList = pGpuMonitor->GetAllNpuList();
+
+		TextLines.append(tr("NPU Usage:"));
+		if (NpuList.isEmpty())
+		{
+			//
+			// Either the machine has no neural processor, or the plot was only
+			// just added and the first enumeration has not come back yet.
+			//
+			TextLines.append(pGpuMonitor->HasNpuSupport()
+				? tr("    Waiting for the first sample.")
+				: tr("    No NPU found."));
+			break;
+		}
+		foreach(const CGpuMonitor::SGpuInfo &NpuInfo, NpuList)
+		{
+			TextLines.append(tr("    %1 usage: %2%").arg(NpuInfo.Description).arg(int(100*NpuInfo.TimeUsage)));
+			TextLines.append(tr("        Dedicated memory: %1/%2").arg(FormatSize(NpuInfo.Memory.DedicatedUsage)).arg(FormatSize(NpuInfo.Memory.DedicatedLimit)));
+			TextLines.append(tr("        Shared memory: %1/%2").arg(FormatSize(NpuInfo.Memory.SharedUsage)).arg(FormatSize(NpuInfo.Memory.SharedLimit)));
+		}
 		break;
 	}
 	case eCpuPlot:

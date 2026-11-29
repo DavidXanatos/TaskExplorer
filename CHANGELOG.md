@@ -6,6 +6,47 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 
+## [2.1.0] - 2026-11-28
+
+### Added
+- added building the Wine helpers (TaskHelper64.exe / TaskHelper32.exe) as part of the Linux build using MinGW, they no longer need to be taken from a Windows build
+- added NPU monitoring and an NPU usage graph for the graph bar, off by default, add the plot to turn it on
+
+### Changed
+- updated the GPU support code compute only adapters are now found correctly
+- the TCP/IP traffic graph now splits into internet and LAN, up and down, 4 lines instead of 2 (needs ETW)
+- removed the "Show LAN only TCP/IP Traffic" option, the traffic graph is the split now
+- removed the "Disable KTaskExplorer driver" checkbox from the dyndata message box, the driver works without dyndata and only reports less
+- the dyndata update offer is no longer shown at start but when the main window is first opened, so an autorun to tray stays quiet
+- after a successful dyndata update TE now offers to restart, the driver can only recognize the UI as secure from the next start on
+- dyndata can now also come from an out of band TaskExplorer release, the other source is used as fallback
+  - the release is identified by a build timestamp down to the second, so more than one release per day works
+- added dyndata options to the driver window, auto update when needed, never offer, and which source to check first
+- the dyndata update offer has a "don't ask in the future" checkbox again, yes remembers auto update, no remembers to stay quiet
+- updated PHlib to version 4.0.26255
+
+### Fixed
+- fixed GPU usage of additional adapters showing at least the usage of the first one
+- fixed win ver display on dyndata error message
+- fixed token windows opened for a linked, thread, handle or original token not showing user, sid, owner, group and session
+- fixed main window title still showing the driver as limited after updating dyndata from the driver window
+- fixed isuse with linked and sandboxed tokens introduced in 2.0
+
+
+
+
+## [2.0.1] - 2026-10-12
+
+### Added
+- added more process informations on linux
+
+### Fixed
+- fixed kthreadd grouping
+- fixed icon sizing
+- fixed race condition breaking machien row updates
+- fixed idle process was counted to system users cpu usage
+- fixed run as TI while driver protection is active
+- fixed issue with graph columns
 
 
 
@@ -39,6 +80,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - fixed crash issue on start up affecting soeme systems
 - fixed job object name display issue
 - fixed click "SYSTEM_IDLE_PROCESS_ID" will crash. [#116](https://github.com/DavidXanatos/TaskExplorer/issues/116)
+- fixed terminated process status was not always transmitted
+- fixed missing cpu usage and other thread stats over th wire
+- fixed regression ini being placed in app dir when ran as administrator
 
 
 

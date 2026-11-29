@@ -289,6 +289,12 @@ LRESULT CALLBACK PhTnpWndProc(
             PhTnpOnMouseHWheel(WindowHandle, context, (SHORT)HIWORD(wParam), LOWORD(wParam), GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         }
         break;
+    case WM_GESTURE:
+        {
+            if (PhTnpOnGesture(WindowHandle, context, (HGESTUREINFO)lParam))
+                return 0;
+        }
+        break;
     case WM_CONTEXTMENU:
         {
             if (!context->SuspendUpdateStructure)
@@ -617,6 +623,21 @@ BOOLEAN PhTnpOnCreate(
         )))
     {
         return FALSE;
+    }
+
+    // The scrollbars are custom controls (PhScrollNew) rather than WC_SCROLLBAR, so the system
+    // no longer translates touch panning into WM_VSCROLL for us. Opt in to pan gestures and
+    // handle them directly (WM_GESTURE), otherwise the touch contact is promoted to mouse
+    // messages and drag-selects rows instead of scrolling. This matches the legacy behavior:
+    // single-finger vertical pans scroll, single-finger horizontal drags remain mouse input.
+    {
+        GESTURECONFIG gestureConfig;
+
+        gestureConfig.dwID = GID_PAN;
+        gestureConfig.dwWant = GC_PAN | GC_PAN_WITH_SINGLE_FINGER_VERTICALLY | GC_PAN_WITH_GUTTER | GC_PAN_WITH_INERTIA;
+        gestureConfig.dwBlock = GC_PAN_WITH_SINGLE_FINGER_HORIZONTALLY;
+
+        SetGestureConfig(WindowHandle, 0, 1, &gestureConfig, sizeof(GESTURECONFIG));
     }
 
 #if defined(DEBUG)
@@ -1655,6 +1676,108 @@ VOID PhTnpOnMouseHWheel(
     )
 {
     PhTnpProcessMouseHWheel(Context, Distance);
+}
+
+/**
+ * Handles the WM_GESTURE message for the treenew control.
+ *
+ * \param WindowHandle Handle to the window.
+ * \param Context Pointer to the PPH_TREENEW_CONTEXT structure.
+ * \param GestureInfoHandle Handle to the gesture information.
+ *
+ * \return TRUE if the gesture was handled, FALSE if it should be passed to DefWindowProc.
+ */
+BOOLEAN PhTnpOnGesture(
+    _In_ HWND WindowHandle,
+    _In_ PPH_TREENEW_CONTEXT Context,
+    _In_ HGESTUREINFO GestureInfoHandle
+    )
+{
+    GESTUREINFO gestureInfo;
+    LONG deltaX;
+    LONG deltaY;
+    SCROLLINFO scrollInfo;
+    LONG oldPosition;
+
+    memset(&gestureInfo, 0, sizeof(GESTUREINFO));
+    gestureInfo.cbSize = sizeof(GESTUREINFO);
+
+    if (!GetGestureInfo(GestureInfoHandle, &gestureInfo))
+        return FALSE;
+
+    // GID_BEGIN and GID_END must be passed to DefWindowProc.
+    if (gestureInfo.dwID != GID_PAN)
+        return FALSE;
+
+    if (FlagOn(gestureInfo.dwFlags, GF_BEGIN))
+    {
+        Context->GesturePanLast.x = gestureInfo.ptsLocation.x;
+        Context->GesturePanLast.y = gestureInfo.ptsLocation.y;
+        Context->GesturePanRemainder = 0;
+
+        CloseGestureInfoHandle(GestureInfoHandle);
+        return TRUE;
+    }
+
+    // The content follows the finger, so the scroll delta is the inverse of the pan delta.
+    deltaX = Context->GesturePanLast.x - gestureInfo.ptsLocation.x;
+    deltaY = Context->GesturePanLast.y - gestureInfo.ptsLocation.y;
+    Context->GesturePanLast.x = gestureInfo.ptsLocation.x;
+    Context->GesturePanLast.y = gestureInfo.ptsLocation.y;
+
+    if (Context->VScrollVisible && Context->RowHeight > 0)
+    {
+        LONG rows;
+
+        // Vertical scrolling is in rows, accumulate the pixel delta until it covers whole rows.
+        Context->GesturePanRemainder += deltaY;
+        rows = Context->GesturePanRemainder / Context->RowHeight;
+        Context->GesturePanRemainder -= rows * Context->RowHeight;
+
+        if (rows != 0)
+        {
+            scrollInfo.cbSize = sizeof(SCROLLINFO);
+            scrollInfo.fMask = SIF_ALL;
+            GetScrollInfo(Context->VScrollHandle, SB_CTL, &scrollInfo);
+            oldPosition = scrollInfo.nPos;
+
+            scrollInfo.nPos += rows;
+
+            scrollInfo.fMask = SIF_POS;
+            SetScrollInfo(Context->VScrollHandle, SB_CTL, &scrollInfo, TRUE);
+            GetScrollInfo(Context->VScrollHandle, SB_CTL, &scrollInfo);
+
+            if (scrollInfo.nPos != oldPosition)
+            {
+                Context->VScrollPosition = scrollInfo.nPos;
+                PhTnpProcessScroll(Context, scrollInfo.nPos - oldPosition, 0);
+            }
+        }
+    }
+
+    if (Context->HScrollVisible && deltaX != 0)
+    {
+        // Horizontal scrolling is in pixels.
+        scrollInfo.cbSize = sizeof(SCROLLINFO);
+        scrollInfo.fMask = SIF_ALL;
+        GetScrollInfo(Context->HScrollHandle, SB_CTL, &scrollInfo);
+        oldPosition = scrollInfo.nPos;
+
+        scrollInfo.nPos += deltaX;
+
+        scrollInfo.fMask = SIF_POS;
+        SetScrollInfo(Context->HScrollHandle, SB_CTL, &scrollInfo, TRUE);
+        GetScrollInfo(Context->HScrollHandle, SB_CTL, &scrollInfo);
+
+        if (scrollInfo.nPos != oldPosition)
+        {
+            Context->HScrollPosition = scrollInfo.nPos;
+            PhTnpProcessScroll(Context, 0, scrollInfo.nPos - oldPosition);
+        }
+    }
+
+    CloseGestureInfoHandle(GestureInfoHandle);
+    return TRUE;
 }
 
 /**
@@ -4599,6 +4722,12 @@ BOOLEAN PhTnpGetCellText(
     return FALSE;
 }
 
+typedef struct _PHP_TREENEW_INSERT_FRAME
+{
+    PPH_TREENEW_NODE Node;
+    ULONG Level;
+} PHP_TREENEW_INSERT_FRAME, *PPHP_TREENEW_INSERT_FRAME;
+
 /**
  * Restructures the flat list of visible nodes based on the tree hierarchy.
  *
@@ -4608,6 +4737,7 @@ VOID PhTnpRestructureNodes(
     _In_ PPH_TREENEW_CONTEXT Context
     )
 {
+    PH_ARRAY stack;
     PPH_TREENEW_NODE *children;
     ULONG numberOfChildren;
     ULONG i;
@@ -4631,10 +4761,14 @@ VOID PhTnpRestructureNodes(
     Context->FlatListStructureChanged = TRUE;
 #endif
 
+    PhInitializeArray(&stack, sizeof(PHP_TREENEW_INSERT_FRAME), 16);
+
     for (i = 0; i < numberOfChildren; i++)
     {
-        PhTnpInsertNodeChildren(Context, children[i], 0);
+        PhTnpInsertNodeChildren(Context, &stack, children[i], 0);
     }
+
+    PhDeleteArray(&stack);
 
     if (!Context->FocusNodeFound)
         Context->FocusNode = NULL; // focused node is no longer present
@@ -4647,55 +4781,79 @@ VOID PhTnpRestructureNodes(
 }
 
 /**
- * Inserts child nodes into the flat list recursively.
+ * Inserts a node and its expanded descendants into the flat list in pre-order.
+ *
+ * The tree is walked with an explicit stack rather than recursion because the depth of the tree is
+ * controlled by the caller's data (e.g. a chain of processes each started by the previous one) and
+ * recursing once per level overflows the thread stack on very deep trees.
  *
  * \param Context Pointer to the treenew context structure.
- * \param Node Pointer to the parent node.
- * \param Level The nesting level of the children.
+ * \param Stack An initialized, empty array of PHP_TREENEW_INSERT_FRAME used as the traversal stack.
+ * It is empty again on return and can be reused for the next call.
+ * \param Node Pointer to the node to insert.
+ * \param Level The nesting level of the node.
  */
 VOID PhTnpInsertNodeChildren(
     _In_ PPH_TREENEW_CONTEXT Context,
+    _Inout_ PPH_ARRAY Stack,
     _In_ PPH_TREENEW_NODE Node,
     _In_ ULONG Level
     )
 {
+    PHP_TREENEW_INSERT_FRAME frame;
+    PPH_TREENEW_NODE node;
     PPH_TREENEW_NODE *children;
     ULONG numberOfChildren;
     ULONG i;
     ULONG nextLevel;
 
-    if (Node->Visible)
+    frame.Node = Node;
+    frame.Level = Level;
+    PhAddItemArray(Stack, &frame);
+
+    while (Stack->Count != 0)
     {
-        Node->Level = Level;
+        frame = *(PPHP_TREENEW_INSERT_FRAME)PhItemArray(Stack, Stack->Count - 1);
+        PhRemoveItemsArray(Stack, Stack->Count - 1, 1);
+        node = frame.Node;
 
-        Node->Index = Context->FlatList->Count;
-        PhAddItemList(Context->FlatList, Node);
-
-        if (Context->FocusNode == Node)
-            Context->FocusNodeFound = TRUE;
-
-        nextLevel = Level + 1;
-    }
-    else
-    {
-        nextLevel = 0; // children of this node should be level 0
-    }
-
-    if (!(Node->s.IsLeaf = PhTnpIsNodeLeaf(Context, Node)))
-    {
-        Context->CanAnyExpand = TRUE;
-
-        if (Node->Expanded)
+        if (node->Visible)
         {
-            if (PhTnpGetNodeChildren(Context, Node, &children, &numberOfChildren))
-            {
-                for (i = 0; i < numberOfChildren; i++)
-                {
-                    PhTnpInsertNodeChildren(Context, children[i], nextLevel);
-                }
+            node->Level = frame.Level;
 
-                if (numberOfChildren == 0)
-                    Node->s.IsLeaf = TRUE;
+            node->Index = Context->FlatList->Count;
+            PhAddItemList(Context->FlatList, node);
+
+            if (Context->FocusNode == node)
+                Context->FocusNodeFound = TRUE;
+
+            nextLevel = frame.Level + 1;
+        }
+        else
+        {
+            nextLevel = 0; // children of this node should be level 0
+        }
+
+        if (!(node->s.IsLeaf = PhTnpIsNodeLeaf(Context, node)))
+        {
+            Context->CanAnyExpand = TRUE;
+
+            if (node->Expanded)
+            {
+                if (PhTnpGetNodeChildren(Context, node, &children, &numberOfChildren))
+                {
+                    // Push the children in reverse so that the first child is popped (and its
+                    // subtree inserted) before its siblings, preserving the pre-order traversal.
+                    for (i = numberOfChildren; i != 0; i--)
+                    {
+                        frame.Node = children[i - 1];
+                        frame.Level = nextLevel;
+                        PhAddItemArray(Stack, &frame);
+                    }
+
+                    if (numberOfChildren == 0)
+                        node->s.IsLeaf = TRUE;
+                }
             }
         }
     }

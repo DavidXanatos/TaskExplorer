@@ -16,7 +16,6 @@
 #include "API/Windows/WinHelper.h"
 #include <codecvt>
 #include "../MiscHelpers/Common/qRC4.h"
-#include "../MiscHelpers/Common/CheckableMessageBox.h"
 #include "../MiniDump/MiniDumpFilter.h"
 
 #else
@@ -340,77 +339,19 @@ int main(int argc, char *argv[])
 			return 0;
 	}
 
-#ifdef WIN32
 	//
-	// KSystemInformer driver diagnostics. DrvStatus is only ever set by
-	// LoadKernelDriver(), which does not exist on Linux, so this loop would never be
-	// entered there anyway - but it references a pile of Windows-only symbols,
-	// so it is compiled out entirely.
+	// KSystemInformer driver diagnostics.
+	//
+	// Nothing is said about them here any more. The offer to fetch DynData for
+	// an unsupported kernel is a modal question, and a copy started with
+	// -autorun has no window and nobody in front of it; asking during startup
+	// put that question behind the tray icon. CTaskExplorer::OfferDynDataUpdate
+	// asks it the first time the window is on screen instead, so the status is
+	// handed over rather than acted on.
 	//
 	//DrvStatus = ERR(0xC0000058); // STATUS_UNKNOWN_REVISION
-	int DynDataUpdate = 0;
-	while (DrvStatus.IsError() || DynDataUpdate == 2)
-	{
-		QString Message;
-		QDialogButtonBox::StandardButtons buttons = QDialogButtonBox::Ok;
-		if (DynDataUpdate == -1)
-		{
-			Message = CTaskExplorer::tr("Failed to update DynData, %1, Error: 0x%2 (%3).").arg(CTaskExplorer::FormatError(DrvStatus)).arg((quint32)DrvStatus.GetStatus(), 8, 16, QChar('0')).arg(GetNtStatusMessage(DrvStatus.GetStatus()));
-		}
-		else if (IsUnsupportedKernel(DrvStatus.GetStatus()) || DynDataUpdate != 0) 
-		{
-			QString windowsVersion = QString("%1").arg(GetWindowsVersion()); // todo
-			QString kernelVersion = GetKernelVersionString();
+	CTaskExplorer::SetDriverLoadStatus(DrvStatus);
 
-			Message = CTaskExplorer::tr("The current DynData for the KTaskExplorer driver does not yet supported on your windows kernel version.<br />"
-				"You can check for <a href=\"https://github.com/DavidXanatos/TaskExplorer/releases\">TaskExplorer updates on github</a>, "
-				"or grab the latest ksidyn.bin and ksidyn.sig from <a href=\"https://systeminformer.sourceforge.io/downloads\">the latest SystemInformer</a> "
-				"and put them in the instalaltion directors next to KTaskExplorer.sys.<br />"
-				"Instalation Directory: %4<br />"
-				"<br />"
-				"Operating System Details:<br />"
-				"&nbsp;&nbsp;&nbsp;&nbsp;Windows %1<br />"
-				"&nbsp;&nbsp;&nbsp;&nbsp;Windows Kernel %2<br />"
-				"&nbsp;&nbsp;&nbsp;&nbsp;TaskExplorer %3<br />"
-				"<br />").arg(windowsVersion).arg(kernelVersion).arg(CTaskExplorer::GetVersion()).arg(AppDir);
-
-			if (DynDataUpdate == 1)
-				Message += CTaskExplorer::tr("Update did not resolve the issue.");
-			else {
-				Message += CTaskExplorer::tr("Do you want to try to download updated DynData Yes, start without the driver No?");
-				buttons = QDialogButtonBox::Yes | QDialogButtonBox::No | QDialogButtonBox::Cancel;
-			}
-		} 
-		else {
-			Message = CTaskExplorer::tr("Failed to load KTaskExplorer driver, %1, Error: 0x%2 (%3).").arg(CTaskExplorer::FormatError(DrvStatus)).arg((quint32)DrvStatus.GetStatus(), 8, 16, QChar('0')).arg(GetNtStatusMessage(DrvStatus.GetStatus()));
-		}
-
-		bool State = false;
-		int Ret = CCheckableMessageBox::question(NULL, "TaskExplorer", Message
-			, CTaskExplorer::tr("Disable KTaskExplorer driver. Note: this will limit the aplications functionality!"), &State, 
-			buttons, QDialogButtonBox::Ok, QMessageBox::Warning);
-
-		if (Ret == QDialogButtonBox::Yes)
-		{
-			DrvStatus = CTaskExplorer::UpdateDynData(AppDir);
-			if (DrvStatus.IsError()) {
-				QMessageBox::critical(NULL, "TaskExplorer", CTaskExplorer::tr("Failed to update DynData, %1.").arg(CTaskExplorer::FormatError(DrvStatus)));
-				DynDataUpdate = -1;
-			}
-			else {
-				DynDataUpdate = 1;
-				UnloadKernelDriver();
-				DrvStatus = LoadKernelDriver(AppDir);
-			}
-			continue;
-		}
-
-		if (State)
-			theConf->SetValue("OptionsKSI/KsiEnable", false);
-
-		break;
-	}
-#endif // WIN32
 
 	QThreadPool::globalInstance()->setMaxThreadCount(theConf->GetInt("Options/MaxThreadPool", 10));
 

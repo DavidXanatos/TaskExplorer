@@ -51,8 +51,23 @@ public:
 		eEngineCopy				= 6,
 		eEngineOverlay			= 7,
 		eEngineCrypto			= 8,
+		eEngineVideoCodec		= 9,
 
 		eEngineUnknown			= -1,	// no metadata to go on
+	};
+
+	//
+	// What kind of accelerator an adapter is.
+	//
+	// A neural processor is a WDDM adapter like any other and answers the same
+	// D3DKMT statistics queries; the only thing that separates it from a
+	// graphics adapter is the set of DXCore attributes its driver claims. See
+	// CWinGpuMonitor::UpdateAdapters.
+	//
+	enum EDeviceType
+	{
+		eDeviceGpu				= 0,
+		eDeviceNpu				= 1,
 	};
 
 	struct SGpuNode
@@ -83,6 +98,7 @@ public:
 			InstalledMemory = 0;
 			VendorID = 0;
 			DeviceID = 0;
+			DeviceType = eDeviceGpu;
 
 			TimeUsage = 0;
 		}
@@ -96,6 +112,7 @@ public:
 		//QString WDDMVersion;
 		quint32 VendorID;
 		quint32 DeviceID;
+		int DeviceType;
 
 		float TimeUsage;
 
@@ -105,6 +122,22 @@ public:
 
 	virtual QMap<QString, SGpuInfo>	GetAllGpuList() = 0;
 	virtual SGpuMemory				GetGpuMemory() = 0;
+
+	//
+	// Neural processors, kept apart from the graphics adapters above.
+	//
+	// They are the same kind of device and are read the same way, but nothing
+	// that asks about "the GPU" - the status bar, the process columns, the GPU
+	// tab - means an NPU by it, so they are listed on their own rather than
+	// quietly inflating those numbers.
+	//
+	// Monitoring them is opt-in, so an implementation that supports it still
+	// reports nothing until it is asked to; HasNpuSupport says whether asking
+	// is possible at all.
+	//
+	virtual QMap<QString, SGpuInfo>	GetAllNpuList()		{ return QMap<QString, SGpuInfo>(); }
+	virtual SGpuMemory				GetNpuMemory()		{ return SGpuMemory(); }
+	virtual bool					HasNpuSupport()		{ return false; }
 
 protected:
 

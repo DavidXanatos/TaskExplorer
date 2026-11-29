@@ -8,57 +8,39 @@
 #include <fcntl.h>
 
 //
-// The open(2) flags are not numbered the same on every Linux architecture:
-// arm64 has O_DIRECT and O_DIRECTORY the other way round from x86_64, and the
-// less common ports differ more widely still. CHandleInfo::EOpenFlag has to be
-// one fixed set of values regardless, because the viewer reading a handle can
-// be running on a different machine than the target that reported it - so what
-// fdinfo says is translated into that set rather than passed through. On
-// x86_64, whose numbering EOpenFlag follows, the translation is the identity.
+// The open(2) flags CHandleInfo names carry x86's values, and those are not
+// every architecture's: arm64 numbers O_DIRECT and O_DIRECTORY the other way
+// round, and others differ further. What fdinfo prints is the running kernel's
+// own numbering, so it is translated flag by flag rather than stored as read -
+// a remote viewer must see the same value whatever machine answered.
 //
-// The access mode is a two-bit field rather than a flag and is numbered alike
-// everywhere on Linux, so it takes no entry below - only a guard.
-//
-static_assert(CHandleInfo::eOpenAccessMask   == O_ACCMODE,   "open access mask");
-static_assert(CHandleInfo::eOpenReadOnly     == O_RDONLY,    "open read only");
-static_assert(CHandleInfo::eOpenWriteOnly    == O_WRONLY,    "open write only");
-static_assert(CHandleInfo::eOpenReadWrite    == O_RDWR,      "open read write");
-
-static const struct { quint32 Local; quint32 Canonical; } g_OpenFlagMap[] =
+static quint32 NativeToOpenFlags(quint32 Native)
 {
-	{ O_CLOEXEC,   CHandleInfo::eOpenCloseOnExec },
-	{ O_APPEND,    CHandleInfo::eOpenAppend      },
-	{ O_NONBLOCK,  CHandleInfo::eOpenNonBlock    },
-	{ O_SYNC,      CHandleInfo::eOpenSync        },  // O_DSYNC | __O_SYNC, hence not a single bit
-	{ O_DSYNC,     CHandleInfo::eOpenDSync       },
-	{ O_ASYNC,     CHandleInfo::eOpenAsync       },
-	{ O_DIRECT,    CHandleInfo::eOpenDirect      },
-	{ O_DIRECTORY, CHandleInfo::eOpenDirectory   },
-	{ O_NOATIME,   CHandleInfo::eOpenNoAtime     },
-	{ O_PATH,      CHandleInfo::eOpenPath        },
-};
+	quint32 Flags = 0;
 
-//
-// Which bits move is decided against the value read, never against what has
-// been built so far - on an architecture that merely swaps two flags, undoing
-// the first translation while applying the second would otherwise lose it.
-//
-// Bits with no name of their own (O_LARGEFILE, and whatever a later kernel
-// starts reporting) stay where they are: nothing reads them by name, and
-// keeping them leaves the raw mask a view shows the whole story.
-//
-static quint32 CanonicalOpenFlags(quint32 Flags)
-{
-	quint32 Translated = 0;
-	quint32 Named = 0;
-	for (size_t i = 0; i < sizeof(g_OpenFlagMap) / sizeof(g_OpenFlagMap[0]); i++)
+	switch (Native & O_ACCMODE)
 	{
-		if ((Flags & g_OpenFlagMap[i].Local) != g_OpenFlagMap[i].Local)
-			continue;
-		Named |= g_OpenFlagMap[i].Local;
-		Translated |= g_OpenFlagMap[i].Canonical;
+	case O_WRONLY:	Flags |= CHandleInfo::eOpenWriteOnly; break;
+	case O_RDWR:	Flags |= CHandleInfo::eOpenReadWrite; break;
+	default:		Flags |= CHandleInfo::eOpenReadOnly; break;
 	}
-	return (Flags & ~Named) | Translated;
+
+	if (Native & O_CLOEXEC)		Flags |= CHandleInfo::eOpenCloseOnExec;
+	if (Native & O_APPEND)		Flags |= CHandleInfo::eOpenAppend;
+	if (Native & O_NONBLOCK)	Flags |= CHandleInfo::eOpenNonBlock;
+	if (Native & O_ASYNC)		Flags |= CHandleInfo::eOpenAsync;
+	if (Native & O_DIRECT)		Flags |= CHandleInfo::eOpenDirect;
+	if (Native & O_DIRECTORY)	Flags |= CHandleInfo::eOpenDirectory;
+	if (Native & O_NOATIME)		Flags |= CHandleInfo::eOpenNoAtime;
+	if (Native & O_PATH)		Flags |= CHandleInfo::eOpenPath;
+
+	// O_SYNC is O_DSYNC plus a second bit, so it is tested whole and first.
+	if ((Native & O_SYNC) == O_SYNC)
+		Flags |= CHandleInfo::eOpenSync;
+	else if (Native & O_DSYNC)
+		Flags |= CHandleInfo::eOpenDSync;
+
+	return Flags;
 }
 
 
@@ -148,7 +130,7 @@ bool CLinuxHandle::InitStaticData(quint64 Pid, quint64 Fd, const QString& Target
 		if (Key == "pos")
 			Position = Value.toULongLong();
 		else if (Key == "flags")
-			Flags = Value.toUInt(nullptr, 8); // octal, as the kernel prints it
+			Flags = NativeToOpenFlags(Value.toUInt(nullptr, 8)); // octal, as the kernel prints it
 		else if (Key == "ino" && Inode == 0)
 			Inode = Value.toULongLong();
 	}
@@ -160,7 +142,7 @@ bool CLinuxHandle::InitStaticData(quint64 Pid, quint64 Fd, const QString& Target
 	m_FileName = Target;
 	m_Type = Type;
 	m_Inode = Inode;
-	m_Flags = CanonicalOpenFlags(Flags);
+	m_Flags = Flags;
 	m_Position = Position;
 
 	// Only meaningful for regular files; a socket or pipe has no size.

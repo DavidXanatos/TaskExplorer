@@ -367,7 +367,22 @@ public:
 	virtual QSet<EDangerousFlags> GetDangerousFlags() const		{ return QSet<EDangerousFlags>(); }
 
 public slots:
-	virtual bool			UpdateDynamicData()					{ return false; }
+	//
+	// MonitorChange asks for the values that can still change under a running
+	// process to be re-read; IsOrWasRunning says the token has settled, so it
+	// need not be looked at again.
+	//
+	// The parameters are declared here, and only here. They used to be
+	// CWinToken's alone, which made its function a different signature from
+	// this one - so it did not override it, and every call made through a
+	// CTokenInfoPtr quietly ran this body instead. That is what the token
+	// views do, which left a linked, thread, handle or original token with no
+	// user, SID, owner, group or session at all. A process's own token looked
+	// right only because CWinProcess::UpdateTokenData updates it through the
+	// concrete type.
+	//
+	virtual bool			UpdateDynamicData(bool MonitorChange = true, bool IsOrWasRunning = false)
+																{ Q_UNUSED(MonitorChange); Q_UNUSED(IsOrWasRunning); return false; }
 	virtual bool			UpdateExtendedData()				{ return false; }
 };
 

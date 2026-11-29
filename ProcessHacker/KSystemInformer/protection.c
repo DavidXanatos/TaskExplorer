@@ -38,7 +38,7 @@ typedef struct _KPH_IMAGE_LOAD_APC_INIT
 } KPH_IMAGE_LOAD_APC_INIT, *PKPH_IMAGE_LOAD_APC_INIT;
 
 KPH_PROTECTED_DATA_SECTION_RO_PUSH();
-static const UNICODE_STRING KphpImageLoadApcTypeName = RTL_CONSTANT_STRING(L"KphImageLoadApc");
+DECLARE_CONST_UNICODE_STRING(KphpImageLoadApcTypeName, L"KphImageLoadApc");
 KPH_PROTECTED_DATA_SECTION_RO_POP();
 KPH_PROTECTED_DATA_SECTION_PUSH();
 static PKPH_OBJECT_TYPE KphpImageLoadApcType = NULL;
@@ -1078,6 +1078,19 @@ VOID KphApplyObProtections(
                                   PROCESS_TERMINATE |
                                   PROCESS_VM_OPERATION |
                                   PROCESS_VM_WRITE);
+#ifdef IS_KTE
+            //
+            // N.B. After NtCreateUserProcess returns, CreateProcessInternalW
+            // still configures the child through the creation handle. For
+            // x86 (WoW64) images BaseElevationPostProcessing calls
+            // NtSetInformationProcess(ProcessTokenVirtualizationEnabled),
+            // which fails with STATUS_ACCESS_DENIED without this right and
+            // makes CreateProcess fail. The creation handle already carries
+            // PROCESS_VM_WRITE, so this does not extend what the creator can
+            // do to the child it is creating.
+            //
+            allowedAccessMask |= PROCESS_SET_INFORMATION;
+#endif
 
             if ((allowedAccessMask & process->Protection.ProcessAllowedMask)
                 != allowedAccessMask)

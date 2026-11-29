@@ -115,6 +115,7 @@ set(TE_GUI
     GUI/AffinityDialog.cpp
     GUI/AffinityDialog.h
     GUI/CustomItemDelegate.h
+    GUI/DynDataUpdater.cpp
     GUI/GraphBar.cpp
     GUI/GraphBar.h
     GUI/MemoryEditor.cpp
@@ -394,7 +395,6 @@ set(TE_GUI_WIN
     # views that only have meaning on Windows
 
     GUI/DriverWindow.cpp
-    GUI/DynDataUpdater.cpp
     GUI/PlatformAbout.cpp
     GUI/DriverWindow.h
     GUI/SecurityExplorer.cpp
@@ -487,6 +487,10 @@ set(TE_CORE_LINUX
     API/Linux/LinuxElf.h
     API/Linux/X11Helper.cpp
     API/Linux/X11Helper.h
+    API/Linux/DesktopInfo.cpp
+    API/Linux/DesktopInfo.h
+    API/Linux/PackageInfo.cpp
+    API/Linux/PackageInfo.h
     API/Linux/ProcFs.cpp
     API/Linux/ProcFs.h
     API/Linux/SockDiag.cpp
@@ -646,22 +650,18 @@ endif()
 # The library sits next to the executable rather than on the system path,
 # so the loader has to be told to look beside itself.
 #
-# Setting the property replaces the search path inherited from the top-level
-# CMakeLists rather than adding to it, so whatever is already there has to be
-# carried over - when bundling that is $ORIGIN/lib, and dropping it leaves every
-# Qt library the executable links directly unresolvable. libTaskCore.so is not
-# affected because it keeps the inherited path, which is why such a build fails
-# only on the Qt libraries the core does not itself pull in.
-#
 if(UNIX AND NOT APPLE)
-    set(TE_APP_RPATH "$ORIGIN")
-    if(CMAKE_INSTALL_RPATH)
-        list(APPEND TE_APP_RPATH ${CMAKE_INSTALL_RPATH})
+    # In a bundle build the bundled Qt in lib/ must come first, as for every
+    # other target (top-level CMAKE_INSTALL_RPATH); a bare "$ORIGIN" here made
+    # the GUI alone fall through to the system's Qt.
+    if(TE_BUNDLE_QT)
+        set(TE_GUI_RPATH "$ORIGIN/lib;$ORIGIN")
+    else()
+        set(TE_GUI_RPATH "$ORIGIN")
     endif()
-
     set_target_properties(TaskExplorer PROPERTIES
-        BUILD_RPATH "${TE_APP_RPATH}"
-        INSTALL_RPATH "${TE_APP_RPATH}")
+        BUILD_RPATH "${TE_GUI_RPATH}"
+        INSTALL_RPATH "${TE_GUI_RPATH}")
 endif()
 
 target_precompile_headers(TaskCore PRIVATE stdafx.h)

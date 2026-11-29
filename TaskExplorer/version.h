@@ -1,7 +1,7 @@
 #pragma once
 
 #define VERSION_MJR		2
-#define VERSION_MIN 	0
+#define VERSION_MIN 	1
 #define VERSION_REV 	0
 #define VERSION_UPD 	0
 
@@ -41,5 +41,6 @@
 // untouched by the setting existing.
 //
 #define MY_DAEMON_NAME_STRING   "TaskExplorerServer"
+
 #define MY_COPYRIGHT_STRING     "Copyright (C) 2019-2026 David Xanatos (xanasoft.com)"
 

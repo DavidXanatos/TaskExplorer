@@ -31,9 +31,9 @@ static PKPH_NPAGED_LOOKASIDE_OBJECT KphpThreadContextLookaside = NULL;
 static PKPH_PROCESS_CONTEXT KphpSystemProcessContext = NULL;
 KPH_PROTECTED_DATA_SECTION_POP();
 KPH_PROTECTED_DATA_SECTION_RO_PUSH();
-static const UNICODE_STRING KphpCidApcTypeName = RTL_CONSTANT_STRING(L"KphCidApc");
-static const UNICODE_STRING KphpProcessContextTypeName = RTL_CONSTANT_STRING(L"KphProcessContext");
-static const UNICODE_STRING KphpThreadContextTypeName = RTL_CONSTANT_STRING(L"KphThreadContext");
+DECLARE_CONST_UNICODE_STRING(KphpCidApcTypeName, L"KphCidApc");
+DECLARE_CONST_UNICODE_STRING(KphpProcessContextTypeName, L"KphProcessContext");
+DECLARE_CONST_UNICODE_STRING(KphpThreadContextTypeName, L"KphThreadContext");
 static const LARGE_INTEGER KphpCidApcTimeout = KPH_TIMEOUT(3 * 1000);
 KPH_PROTECTED_DATA_SECTION_RO_POP();
 static BOOLEAN KphpCidTrackingInitialized = FALSE;
@@ -2051,6 +2051,9 @@ NTSTATUS KphCheckProcessApcNoopRoutine(
     NTSTATUS status;
     HANDLE processHandle;
     PROCESS_MITIGATION_POLICY_INFORMATION policyInfo;
+#ifdef IS_KTE
+    PKNORMAL_ROUTINE routine;
+#endif
 
     KPH_PAGED_CODE_PASSIVE();
 
@@ -2058,6 +2061,10 @@ NTSTATUS KphCheckProcessApcNoopRoutine(
     {
         return STATUS_SUCCESS;
     }
+
+#ifdef IS_KTE
+    routine = NULL;
+#endif
 
     status = ObOpenObjectByPointer(Process->EProcess,
                                    OBJ_KERNEL_HANDLE,
@@ -2094,26 +2101,41 @@ NTSTATUS KphCheckProcessApcNoopRoutine(
     }
 
 #ifdef IS_KTE
+    //
+    // N.B. The routine is resolved into a local and only published to the
+    // process context once the call target grants below succeeded. The early
+    // return above must never see a routine that CFG would still block.
+    //
 #ifdef _M_ARM64
-    status = KphGetProcessNtDllRtlSetBits(Process->EProcess,
-        (PVOID*)&Process->ApcNoopRoutine);
+    status = KphGetProcessNtDllRtlSetBits(processHandle,
+                                          Process->EProcess,
+                                          (PVOID*)&routine);
     if (!NT_SUCCESS(status))
     {
         KphTracePrint(TRACE_LEVEL_VERBOSE,
-            TRACKING,
-            "KphGetProcessNtDllRtlSetBits failed: %!STATUS!",
-            status);
+                      TRACKING,
+                      "KphGetProcessNtDllRtlSetBits failed: %!STATUS!",
+                      status);
         goto Exit;
     }
 #else
-    Process->ApcNoopRoutine = (PKNORMAL_ROUTINE)KphNtDllRtlSetBits;
+    routine = (PKNORMAL_ROUTINE)KphNtDllRtlSetBits;
 #endif
+
+    if (!routine)
+    {
+        //
+        // A user APC without a normal routine is a special kernel APC.
+        //
+        status = STATUS_DLL_NOT_FOUND;
+        goto Exit;
+    }
 #endif
 
     if (policyInfo.ControlFlowGuardPolicy.EnableXfg)
     {
 #ifdef IS_KTE
-        status = KphDisableXfgOnTarget(processHandle, (PVOID)Process->ApcNoopRoutine);
+        status = KphDisableXfgOnTarget(processHandle, (PVOID)routine);
 #else
         status = KphDisableXfgOnTarget(processHandle, KphNtDllRtlSetBits);
 #endif
@@ -2133,7 +2155,7 @@ NTSTATUS KphCheckProcessApcNoopRoutine(
     {
 #ifdef IS_KTE
         status = KphGuardGrantSuppressedCallAccess(processHandle,
-                                                   (PVOID)Process->ApcNoopRoutine);
+                                                   (PVOID)routine);
 #else
         status = KphGuardGrantSuppressedCallAccess(processHandle,
                                                    KphNtDllRtlSetBits);
@@ -2151,7 +2173,11 @@ NTSTATUS KphCheckProcessApcNoopRoutine(
         }
     }
 
-#ifndef IS_KTE
+#ifdef IS_KTE
+    InterlockedCompareExchangePointer((PVOID volatile*)&Process->ApcNoopRoutine,
+                                      (PVOID)routine,
+                                      NULL);
+#else
     Process->ApcNoopRoutine = (PKNORMAL_ROUTINE)KphNtDllRtlSetBits;
 #endif
     status = STATUS_SUCCESS;

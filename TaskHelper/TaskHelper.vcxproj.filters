@@ -33,9 +33,6 @@
     <ClCompile Include="stdafx.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\MiniDump\MiniDumpFilter.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\MiscHelpers\Common\Buffer.h">
@@ -59,10 +56,10 @@
     <ClInclude Include="stdafx.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Resources\resource.h">
+    <ClInclude Include="WineBridge.inl">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\MiniDump\MiniDumpFilter.h">
+    <ClInclude Include="Resources\resource.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

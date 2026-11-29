@@ -24,6 +24,9 @@ FROM almalinux:9
 #   libX11        window enumeration in API/Linux/X11Helper
 #   libglvnd/mesa libOpenGL and libGLX, which Qt6::OpenGL pulls in
 #   elfutils      libdw and libelf, for the helper's stack unwinding
+#   mingw         TaskHelper64.exe and TaskHelper32.exe, the Wine bridge the
+#                 daemon runs inside a prefix; the -static packages are for
+#                 linking the compiler's runtime into them (EPEL)
 #
 # Everything else it needs comes from Qt, which is mounted in rather than
 # installed - see build-portable.sh.
@@ -35,6 +38,8 @@ RUN dnf -y install epel-release \
         libX11-devel \
         libglvnd-devel mesa-libGL-devel \
         elfutils-devel elfutils-libelf-devel \
+        mingw64-gcc-c++ mingw32-gcc-c++ \
+        mingw64-winpthreads-static mingw32-winpthreads-static \
         perl \
  && dnf clean all
 
