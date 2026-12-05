@@ -80,8 +80,8 @@ Name: "{userdesktop}\TaskExplorer"; Filename: "{app}\TaskExplorer.exe"; Tasks: d
 
 [INI]
 ; Set language.
-Filename: "{localappdata}\Xanasoft\{#MyAppName}\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Check: (not IsPortable) and (not IsUpgrade)
-Filename: "{app}\x64\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Check: IsPortable
+Filename: "{localappdata}\Xanasoft\{#MyAppName}\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Flags: createkeyifdoesntexist; Check: (not IsPortable) and (not IsUpgrade)
+Filename: "{app}\x64\{#MyAppName}.ini"; Section: "%General"; Key: "Language"; String: "{code:AppLanguage|{language}}"; Flags: createkeyifdoesntexist; Check: IsPortable
 
 
 [InstallDelete]
