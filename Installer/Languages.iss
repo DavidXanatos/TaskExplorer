@@ -7,24 +7,24 @@
 
 [Languages]
 
-Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "ChineseSimplified"; MessagesFile: "isl\ChineseSimplified.isl"
-Name: "ChineseTraditional"; MessagesFile: "isl\ChineseTraditional.isl"
-Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
-Name: "german"; MessagesFile: "compiler:Languages\German.isl"
-Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
-Name: "Italian"; MessagesFile: "compiler:Languages\Italian.isl"
-Name: "Korean"; MessagesFile: "isl\Korean.isl"
-Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
+Name: "english";             MessagesFile: "compiler:Default.isl"
+Name: "ChineseSimplified";   MessagesFile: "isl\ChineseSimplified.isl"
+Name: "ChineseTraditional";  MessagesFile: "isl\ChineseTraditional.isl"
+Name: "dutch";               MessagesFile: "compiler:Languages\Dutch.isl"
+Name: "french";              MessagesFile: "compiler:Languages\French.isl"
+Name: "german";              MessagesFile: "compiler:Languages\German.isl"
+Name: "hungarian";           MessagesFile: "compiler:Languages\Hungarian.isl"
+Name: "Italian";             MessagesFile: "compiler:Languages\Italian.isl"
+Name: "Korean";              MessagesFile: "isl\Korean.isl"
+Name: "polish";              MessagesFile: "compiler:Languages\Polish.isl"
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
-Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
-Name: "swedish"; MessagesFile: "isl\Swedish.isl"
-Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
-Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
-Name: "vietnamese"; MessagesFile: "isl\Vietnamese.isl"
+Name: "portuguese";          MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "russian";             MessagesFile: "compiler:Languages\Russian.isl"
+Name: "spanish";             MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "swedish";             MessagesFile: "isl\Swedish.isl"
+Name: "turkish";             MessagesFile: "compiler:Languages\Turkish.isl"
+Name: "ukrainian";           MessagesFile: "compiler:Languages\Ukrainian.isl"
+Name: "vietnamese";          MessagesFile: "isl\Vietnamese.isl"
 ;Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 ;Name: "armenian"; MessagesFile: "compiler:Languages\Armenian.isl"
 ;Name: "bulgarian"; MessagesFile: "compiler:Languages\Bulgarian.isl"
@@ -44,13 +44,13 @@ Name: "vietnamese"; MessagesFile: "isl\Vietnamese.isl"
 [CustomMessages]
 
 ; English
-english.CustomPageLabel1=Select Installation Type
-english.CustomPageLabel2=How should be installed
-english.CustomPageLabel3=Choose the installation mode
-english.CustomPageInstallMode=Install {#MyAppName} on this computer
-english.CustomPageUpgradeMode=Update existing {#MyAppName} installation
-english.CustomPagePortableMode=Extract all files to a directory for portable use
-english.RequiresWin7OrLater={#MyAppName} requires Windows 7 or later.
+CustomPageLabel1=Select Installation Type
+CustomPageLabel2=How should be installed
+CustomPageLabel3=Choose the installation mode
+CustomPageInstallMode=Install {#MyAppName} on this computer
+CustomPageUpgradeMode=Update existing {#MyAppName} installation
+CustomPagePortableMode=Extract all files to a directory for portable use
+RequiresWin7OrLater={#MyAppName} requires Windows 7 or later.
 
 ; Chinese Simplified
 ChineseSimplified.CustomPageLabel1=选择安装方式
@@ -114,6 +114,13 @@ Italian.CustomPageInstallMode=Installa {#MyAppName} su questo computer
 Italian.CustomPageUpgradeMode=Aggiorna l'installazione esistente di {#MyAppName}
 Italian.CustomPagePortableMode=Estrai tutti i file in una directory per uso portabile
 Italian.RequiresWin7OrLater={#MyAppName} richiede Windows 7 o superiore.
+Italian.StartProgram=Esegui {#MyAppName}
+Italian.AdditionalIcons=Collegamenti:
+Italian.CreateDesktopIcon=Crea collegamento programma sul &desktop
+Italian.CreateQuickLaunchIcon=Crea collegamento programma nella &barra 'Avvio veloce'
+Italian.AssocFileExtension=&Associa i file con estensione '%2' a '%1'
+Italian.AssocingFileExtension=Associazione file con estensione '%2' a '%1'...
+Italian.LaunchProgram=Esegui %1...
 
 ; Korean
 Korean.CustomPageLabel1=설치 유형 선택
@@ -206,10 +213,10 @@ vietnamese.CustomPagePortableMode=Giải nén tất cả các tệp vào một t
 vietnamese.RequiresWin7OrLater={#MyAppName} yêu cầu Windows 7 trở lên.
 
 ; Japanese
-;english.CustomPageLabel1=インストールタイプの選択
-;english.CustomPageLabel2=インストール方法
-;english.CustomPageLabel3=インストールモードの選択
-;english.CustomPageInstallMode=このコンピュータに {#MyAppName} をインストール
-;english.CustomPageUpgradeMode=既存の {#MyAppName} インストールを更新
-;english.CustomPagePortableMode=すべてのファイルをポータブル用にディレクトリに抽出
-;english.RequiresWin7OrLater={#MyAppName} には Windows 7 以降が必要です。
+;japanese.CustomPageLabel1=インストールタイプの選択
+;japanese.CustomPageLabel2=インストール方法
+;japanese.CustomPageLabel3=インストールモードの選択
+;japanese.CustomPageInstallMode=このコンピュータに {#MyAppName} をインストール
+;japanese.CustomPageUpgradeMode=既存の {#MyAppName} インストールを更新
+;japanese.CustomPagePortableMode=すべてのファイルをポータブル用にディレクトリに抽出
+;japanese.RequiresWin7OrLater={#MyAppName} には Windows 7 以降が必要です。
