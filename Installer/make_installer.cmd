@@ -1,4 +1,4 @@
-set version=2.0.1
+set version=2.1.1
 
 set inno_path=%~dp0.\InnoSetup
 mkdir %~dp0.\Output

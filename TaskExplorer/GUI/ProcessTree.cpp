@@ -131,6 +131,10 @@ CProcessTree::CProcessTree(QWidget *parent)
 
 	m_pStop = m_pMenu->addAction(tr("Stop"), this, SLOT(OnProcessAction()));
 
+	// The request a process may refuse, above the one it cannot. Shown only
+	// against a target that has signals - see OnMenu.
+	m_pQuitProcess = m_pMenu->addAction(tr("Quit (SIGTERM)"), this, SLOT(OnProcessAction()));
+
 	AddTaskItemsToMenu();
 
 	m_pFreeze = m_pMenu->addAction(tr("Freeze"), this, SLOT(OnProcessAction()));
@@ -963,6 +967,9 @@ void CProcessTree::OnMenu(const QPoint &point)
 	CSystemAPI* pTarget = pViewed.data();
 	const bool bWinTarget = pTarget && pTarget->GetOsType() == CSystemAPI::eOsWindows;
 
+	m_pQuitProcess->setVisible(pTarget && pTarget->GetOsType() == CSystemAPI::eOsLinux);
+	m_pQuitProcess->setEnabled(!GetSelectedProcesses<CProcessPtr>().isEmpty());
+
 	//
 	// Freezing is offered only where the system has a per-process notion of it.
 	// The nearest Linux equivalent, the cgroup v2 freezer, acts on a whole
@@ -1121,6 +1128,13 @@ void CProcessTree::OnCrashDump()
 
 void CProcessTree::OnProcessAction()
 {
+	if (sender() == m_pQuitProcess)
+	{
+		if (QMessageBox("TaskExplorer", tr("Do you want to ask the selected process(es) to quit?")
+			, QMessageBox::Question, QMessageBox::Yes | QMessageBox::Default, QMessageBox::No | QMessageBox::Escape, QMessageBox::NoButton).exec() != QMessageBox::Yes)
+			return;
+	}
+
 	QList<STATUS> Errors;
 	int Force = -1;
 	foreach(const QModelIndex& Index, m_pProcessList->selectedRows())
@@ -1143,6 +1157,8 @@ void CProcessTree::OnProcessAction()
 			Status = pProcess->Freeze();
 		else if (sender() == m_pUnFreeze)
 			Status = pProcess->UnFreeze();
+		else if (sender() == m_pQuitProcess)
+			Status = pProcess->Quit();
 		else if (sender() == m_pReduceWS)
 			Status = pProcess->ReduceWS();
 		else if (sender() == m_pDebug)

@@ -162,6 +162,8 @@ bool CLinuxProcess::InitStaticData(quint64 Pid)
 	// opens the image goes on working; what Windows calls it is in m_Wine.
 	//
 	m_Wine = Wine;
+	// As the kernel gave it, to tell an exec by - see UpdateDynamicData.
+	m_ExeLink = ExePath;
 	m_FileName = (Wine.Valid && !Wine.UnixImagePath.isEmpty()) ? Wine.UnixImagePath : ExePath;
 	// Once: the image of a process does not change under it, and this is asked
 	// for every row on every refresh.
@@ -180,6 +182,11 @@ bool CLinuxProcess::InitStaticData(quint64 Pid)
 	// A kernel thread has no image and no entry anywhere; asking would only
 	// walk two indexes to be told so.
 	//
+	// Cleared first: after an exec this runs again, for a different program.
+	m_AppId.clear();
+	m_PackageName.clear();
+	m_SandboxPermissions.clear();
+
 	SDesktopEntry Desktop;
 	SPackageInfo Package;
 	if (!Stat.IsKernelThread && !m_FileName.isEmpty())
@@ -396,6 +403,42 @@ bool CLinuxProcess::UpdateDynamicData(bool bFullProcessInfo, quint64 SysTime, qu
 	if (!Stat.Valid)
 		return false;
 
+	//
+	// exec. A pid is not a program here the way it is on Windows: a process
+	// begins as a copy of its parent and becomes something else when it execs,
+	// and a launcher - pkexec, sudo, env, a shell running one command - is a
+	// program whose whole purpose is to turn into another one under the same
+	// pid. Whatever was read when the pid was first seen then describes the
+	// launcher, for as long as the program it became goes on running.
+	//
+	// The kernel keeps no count of execs, so it is told by what one changes:
+	// the exe link, and comm, which an exec resets to the new file's name. comm
+	// covers the processes whose exe link cannot be read, and the exe link the
+	// exec that keeps the name. A program renaming itself looks the same as far
+	// as comm goes and costs one re-read it did not need, which is harmless -
+	// and for Wine, which names the process after its image only once it is up,
+	// it is the re-read that was wanted.
+	//
+	// One readlink per process per refresh, next to the directory listing and
+	// the four file reads this already does.
+	//
+	bool bNewImage = false;
+	if (!m_IsKernelThread)
+	{
+		const QString ExeLink = ProcFs::ReadLink(ProcFs::ProcPath(Pid, "exe"));
+		if (Stat.Comm != m_LastStat.Comm || (!ExeLink.isEmpty() && ExeLink != m_ExeLink))
+		{
+			{
+				// The description and icon belong to the old image.
+				QWriteLocker Locker(&m_Mutex);
+				m_pModuleInfo.clear();
+			}
+			if (!InitStaticData(Pid))
+				return false;
+			bNewImage = true;
+		}
+	}
+
 	const ProcFs::SStatM StatM = ProcFs::ReadStatM(Pid);
 	const ProcFs::SProcIo Io = ProcFs::ReadProcIo(Pid);
 	// Refused for other users' processes unless privileged; the API layer
@@ -426,6 +469,22 @@ bool CLinuxProcess::UpdateDynamicData(bool bFullProcessInfo, quint64 SysTime, qu
 	//
 	const quint64 CapEff = Status.value("CapEff").trimmed().toULongLong(nullptr, 16);
 
+	//
+	// The account, which a process can change without an exec: a daemon starts
+	// as root and drops to its own user, and su and sudo do the reverse. Status
+	// is read here anyway.
+	//
+	quint32 Uid = m_Uid;
+	quint32 Gid = m_Gid;
+	const QStringList UidFields = Status.value("Uid").split('\t', Qt::SkipEmptyParts);
+	if (UidFields.size() > 1)
+		Uid = UidFields[1].toUInt();
+	const QStringList GidFields = Status.value("Gid").split('\t', Qt::SkipEmptyParts);
+	if (GidFields.size() > 1)
+		Gid = GidFields[1].toUInt();
+	const bool bNewUser = (Uid != m_Uid);
+	const QString UserName = bNewUser ? ProcFs::UserNameFromUid(Uid) : QString();
+
 	// Two tiny reads, and the score moves with memory usage, so it is sampled
 	// every refresh like the rest of the counters.
 	const ProcFs::SOomInfo OomInfo = ProcFs::ReadOomInfo(Pid);
@@ -447,9 +506,21 @@ bool CLinuxProcess::UpdateDynamicData(bool bFullProcessInfo, quint64 SysTime, qu
 	// directory, which is a syscall per process per refresh.
 	const quint32 NumHandles = (quint32)ProcFs::EnumFds(Pid).count();
 
-	bool bChanged = false;
+	bool bChanged = bNewImage;
 
 	QWriteLocker Locker(&m_Mutex);
+
+	if (bNewUser || Gid != m_Gid)
+	{
+		m_Uid = Uid;
+		m_Gid = Gid;
+		if (bNewUser)
+		{
+			m_UserName = UserName;
+			m_UserKey = QString::number(Uid);
+		}
+		bChanged = true;
+	}
 
 	bChanged |= (m_State != Stat.State);
 	m_State = Stat.State;
@@ -1061,9 +1132,21 @@ STATUS CLinuxProcess::SetAffinityMask(quint64 Value)
 
 STATUS CLinuxProcess::Terminate(bool bForce)
 {
-	// SIGTERM asks politely and can be caught or ignored; SIGKILL cannot be,
-	// which matches what "force" means on the Windows side.
-	if (kill((pid_t)GetProcessId(), bForce ? SIGKILL : SIGTERM) != 0)
+	// Terminate is a hard kill on every platform: Windows always calls
+	// TerminateProcess, and bForce there only answers the confirmation for a
+	// critical process. SIGTERM can be caught, ignored, or left pending by a
+	// stopped process, so it is not the equivalent - SIGKILL is. The polite
+	// request is Quit, below.
+	Q_UNUSED(bForce);
+	if (kill((pid_t)GetProcessId(), SIGKILL) != 0)
+		return ErrnoToStatus(TE_TerminateProcessFailed);
+	return OK;
+}
+
+STATUS CLinuxProcess::Quit()
+{
+	// The polite request: the process may clean up first, or ignore it.
+	if (kill((pid_t)GetProcessId(), SIGTERM) != 0)
 		return ErrnoToStatus(TE_TerminateProcessFailed);
 	return OK;
 }

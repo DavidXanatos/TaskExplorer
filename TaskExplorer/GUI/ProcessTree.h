@@ -193,6 +193,7 @@ private:
 	QAction*				m_pOpenPath;
 	QAction*				m_pViewPE;
 	QAction*				m_pStop;
+	QAction*				m_pQuitProcess;
 	QAction*				m_pFreeze;
 	QAction*				m_pUnFreeze;
 	QMenu*					m_pWindowMenu;

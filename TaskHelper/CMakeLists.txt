@@ -153,12 +153,19 @@ function(te_add_wine_helper BITS TRIPLE)
     #
     # The same icon, manifest and version block the Windows helper carries.
     #
+    # The script includes winres.h, as Visual Studio writes it. Older MinGW (mingw-w64
+    # 5, on AlmaLinux 8 for the portable build) has only winresrc.h; this stand-in,
+    # searched last, is what newer MinGW's winres.h is.
+    #
     set(RESOURCE "${OBJDIR}/TaskHelper.res.o")
+    file(WRITE "${OBJDIR}/compat/winres.h"
+        "#ifndef _WINRES_H\n#define _WINRES_H\n#include <winresrc.h>\n#ifdef IDC_STATIC\n#undef IDC_STATIC\n#endif\n#define IDC_STATIC (-1)\n#endif\n")
     add_custom_command(
         OUTPUT "${RESOURCE}"
         COMMAND "${WINDRES}" -DNDEBUG
             -I "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
             -I "${CMAKE_CURRENT_SOURCE_DIR}"
+            --preprocessor-arg=-idirafter --preprocessor-arg=${OBJDIR}/compat
             "${CMAKE_CURRENT_SOURCE_DIR}/Resources/TaskHelper.rc"
             -O coff -o "${RESOURCE}"
         DEPENDS

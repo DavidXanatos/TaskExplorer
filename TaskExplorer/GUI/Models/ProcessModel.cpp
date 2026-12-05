@@ -1235,6 +1235,23 @@ QSet<quint64> CProcessModel::Sync(const QList<QMap<SProcessUID, CProcessPtr> >& 
 		bool State = false;
 		int Changed = 0;
 
+		//
+		// A Linux process becomes a different program when it execs, under the
+		// same pid and so in the same row. The icon is the one thing this node
+		// keeps rather than asks for again, so it is dropped when the image
+		// behind it changes and taken afresh below.
+		//
+		const QString IconFile = pProcess->GetFileName();
+		if (pNode->IconFile != IconFile)
+		{
+			if (!pNode->IconFile.isEmpty() && pNode->Icon.isValid())
+			{
+				pNode->Icon = QVariant();
+				Changed = 1;
+			}
+			pNode->IconFile = IconFile;
+		}
+
 		// Note: icons are loaded asynchroniusly
 		if (!pNode->Icon.isValid() && pModule)
 		{

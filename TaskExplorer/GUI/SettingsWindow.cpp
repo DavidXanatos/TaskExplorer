@@ -1,4 +1,7 @@
 #include "stdafx.h"
+#ifndef WIN32
+#include "../DisplayBackend.h"
+#endif
 #include "SettingsWindow.h"
 #include "../version.h"
 #include "ServerUserDialog.h"
@@ -188,6 +191,47 @@ CSettingsWindow::CSettingsWindow(QWidget *parent)
 	ui.cmbDPI->addItem(tr("Native"), 1);
 	ui.cmbDPI->addItem(tr("Qt"), 2);
 	ui.cmbDPI->setCurrentIndex(theConf->GetInt("Options/DPIScaling", 1));
+
+#ifndef WIN32
+	//
+	// The display backend: added here rather than in the form, since it exists
+	// on Linux only. Applied at the next start (DisplayBackend.h).
+	//
+	{
+		m_pDisplayServer = new QComboBox(this);
+		m_pDisplayServer->addItem(tr("Automatic: Wayland on a Wayland desktop, else X11"), "auto");
+		m_pDisplayServer->addItem(tr("X11 (also through XWayland)"), "x11");
+		m_pDisplayServer->addItem(tr("Wayland"), "wayland");
+		m_pDisplayServer->setCurrentIndex(qMax(0, m_pDisplayServer->findData(theConf->GetValue("Options/DisplayServer", "auto").toString())));
+		m_pDisplayServer->setToolTip(tr("Takes effect at the next start. A start with Wayland that fails falls back to X11. The "
+										"Windows tab lists the same windows either way: those of programs running through X11 "
+										"or XWayland."));
+		QLabel* pLabel = new QLabel(tr("Display server"), this);
+		pLabel->setAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
+		pLabel->setBuddy(m_pDisplayServer);
+		// Under Font Scaling, where the form's spacer is; the spacer moves down a row.
+		int Row = ui.gridLayout_3->rowCount();
+		int FontRow = 0, c0, rs0, cs0;
+		ui.gridLayout_3->getItemPosition(ui.gridLayout_3->indexOf(ui.cmbFontScale), &FontRow, &c0, &rs0, &cs0);
+		for (int i = 0; i < ui.gridLayout_3->count(); i++)
+		{
+			if (!ui.gridLayout_3->itemAt(i)->spacerItem())
+				continue;
+			int r, c, rs, cs;
+			ui.gridLayout_3->getItemPosition(i, &r, &c, &rs, &cs);
+			if (r > FontRow && r < Row)
+			{
+				Row = r;
+				QLayoutItem* pSpacer = ui.gridLayout_3->takeAt(i);
+				ui.gridLayout_3->addItem(pSpacer, r + 1, c, rs, cs);
+				break;
+			}
+		}
+		ui.gridLayout_3->addWidget(pLabel, Row, 0);
+		ui.gridLayout_3->addWidget(m_pDisplayServer, Row, 1);
+		ui.gridLayout_3->addWidget(new QLabel(tr("(Restart required)"), this), Row, 2);
+	}
+#endif
 
 	int FontScales[] = { 75,100,125,150,175,200,225,250,275,300,350,400, 0 };
 	for (int* pFontScales = FontScales; *pFontScales != 0; pFontScales++)
@@ -469,6 +513,19 @@ void CSettingsWindow::apply()
 
 	theConf->SetValue("Options/UIFont", ui.lblUiFont->text());
 	theConf->SetValue("Options/DPIScaling", ui.cmbDPI->currentData());
+#ifndef WIN32
+	if (m_pDisplayServer)
+	{
+		const QString Display = m_pDisplayServer->currentData().toString();
+		if (Display != theConf->GetValue("Options/DisplayServer", "auto").toString())
+		{
+			theConf->SetValue("Options/DisplayServer", Display);
+			if (QMessageBox::question(this, "TaskExplorer", tr("The display server changes at the next start. Restart TaskExplorer now?"))
+				== QMessageBox::Yes)
+				QTimer::singleShot(0, qApp, []() { DisplayBackend::Restart(DisplayBackend::Current()); });
+		}
+	}
+#endif
 	int Scaling = ui.cmbFontScale->currentText().toInt();
 	if (Scaling < 75)
 		Scaling = 75;

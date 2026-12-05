@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
+#include <QLocalSocket>
 #include <QStandardPaths>
 
 #include <pwd.h>
@@ -188,6 +189,111 @@ CWineHelper::CWineHelper(const QString& Prefix, int Bits, quint32 Uid, QObject* 
 CWineHelper::~CWineHelper()
 {
 	Stop();
+	delete m_pShared;
+}
+
+//
+// Wineboxie's helper, where there is one.
+//
+// A helper answers the program that started it and nobody else, and two of
+// them in one prefix are one too many. Wineboxie keeps the very same program
+// resident in every box of its that runs something and passes requests on to
+// it: what we would send our own helper, with the prefix added, in the same
+// framing, on a socket in the runtime directory of the prefix's owner. The
+// reply is the helper's. "not managed" - the prefix is no box of Wineboxie's,
+// or nothing runs in it - means our own helper is the one to ask. See
+// Wineboxie's Docs/WineHelper.md.
+//
+bool CWineHelper::RequestShared(const CVariant& Query, CVariant& Reply, int TimeoutMs)
+{
+	QString Dir = QString("/run/user/%1").arg(m_Uid);
+	if (m_Uid == ::getuid() && !qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR"))
+		Dir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+	const QString Path = Dir + "/xanasoft-wine-helper.sock";
+	if (!QFile::exists(Path))
+		return false;
+
+	if (!m_pShared)
+		m_pShared = new QLocalSocket();
+	if (m_pShared->state() != QLocalSocket::ConnectedState)
+	{
+		m_pShared->abort();
+		m_pShared->connectToServer(Path);
+		if (!m_pShared->waitForConnected(500))
+			return false;
+	}
+	m_pShared->readAll(); // nothing should be waiting; see Request
+
+	//
+	// The request with the prefix in it. A finished packet cannot be added to,
+	// so it is written anew from what it holds.
+	//
+	CVariant Wrapped;
+	Wrapped.BeginMap();
+	Wrapped.Write("Prefix", m_Prefix.toStdWString(), true);
+	try {
+		Query.ReadRawMap([&](const SVarName& Name, const CVariant& Data) {
+			Wrapped.WriteVariant(std::string(Name.Buf, Name.Len).c_str(), Data);
+		});
+	} catch (...) {
+		return false;
+	}
+	Wrapped.Finish();
+
+	CBuffer Packet;
+	Wrapped.ToPacket(&Packet);
+	const quint32 Length = (quint32)Packet.GetSize();
+	m_pShared->write((const char*)&Length, sizeof(Length));
+	m_pShared->write((const char*)Packet.GetBuffer(), Packet.GetSize());
+	if (!m_pShared->waitForBytesWritten(5000))
+	{
+		m_pShared->abort();
+		return false;
+	}
+
+	QByteArray Data;
+	quint32 ReplyLength = 0;
+	for (;;)
+	{
+		if (Data.size() >= (int)sizeof(quint32))
+		{
+			memcpy(&ReplyLength, Data.constData(), sizeof(ReplyLength));
+			if (ReplyLength == 0 || ReplyLength > 0x02000000)
+			{
+				m_pShared->abort();
+				return false;
+			}
+			if ((quint32)Data.size() >= sizeof(quint32) + ReplyLength)
+				break;
+		}
+		if (!m_pShared->waitForReadyRead(TimeoutMs))
+		{
+			m_pShared->abort();
+			return false;
+		}
+		Data += m_pShared->readAll();
+	}
+
+	try {
+		CBuffer ReplyBuffer((void*)(Data.constData() + sizeof(quint32)), ReplyLength, true);
+		Reply.FromPacket(&ReplyBuffer);
+	} catch (...) {
+		m_pShared->abort();
+		return false;
+	}
+
+	//
+	// Refused by Wineboxie itself, as opposed to answered by the helper: the
+	// helper's own "no" comes without this text.
+	//
+	CVariant Value;
+	if (Reply.Find("Error", Value))
+	{
+		const QString Error = XVariant(Value).AsQStr();
+		if (Error == "not managed" || Error == "no answer" || Error == "not a packet")
+			return false;
+	}
+	return true;
 }
 
 bool CWineHelper::IsRunning() const
@@ -323,6 +429,18 @@ bool CWineHelper::Ensure()
 //
 bool CWineHelper::Request(const CVariant& Query, CVariant& Reply, int TimeoutMs)
 {
+	//
+	// The helper that is already there, before one of our own - and ours is
+	// let go once the other answers, so that the prefix is left with one.
+	//
+	if (RequestShared(Query, Reply, TimeoutMs))
+	{
+		m_LastUse = GetCurTick();
+		if (m_pProcess)
+			Stop();
+		return true;
+	}
+
 	if (!Ensure())
 		return false;
 
@@ -427,6 +545,7 @@ QList<SWineProcess> CWineHelper::ListProcesses(int TimeoutMs)
 			if (Entry.Find("ParentPid", Value))	Process.ParentPid = Value.To<quint32>();
 			if (Entry.Find("Image", Value))		Process.ImagePath = XVariant(Value).AsQStr();
 			if (Entry.Find("Name", Value))		Process.Name = XVariant(Value).AsQStr();
+			if (Entry.Find("CreateTime", Value))	Process.CreateTime = Value.To<quint64>();
 
 			if (Process.Pid)
 				Result.append(Process);

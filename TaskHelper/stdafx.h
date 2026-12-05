@@ -17,6 +17,10 @@
 #include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+// Older MinGW headers (mingw-w64 5, as on AlmaLinux 8 for the portable build) use
+// the certificate types in mprapi.h without including their header; with
+// WIN32_LEAN_AND_MEAN, windows.h leaves it out.
+#include <wincrypt.h>
 #include <iphlpapi.h>
 // MinGW (the Wine bridge build, see WineMain.cpp) has no such header and no use for it.
 #ifndef __MINGW32__

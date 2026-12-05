@@ -12,16 +12,114 @@ on:
 # Windows on ARM there is no emulation layer to fall back on. So each gets its
 # own tarball.
 #
-# Both are built on Ubuntu 22.04 on purpose. The glibc a binary is linked
-# against sets the oldest system it can run on, and 22.04 provides 2.35 - low
-# enough for Raspberry Pi OS (Debian 12, glibc 2.36) while still satisfying
-# Qt 6's own 2.34 requirement. Building on 24.04 would raise the floor to 2.39
-# and the aarch64 build would then refuse to start on a Pi, which is the whole
-# reason for choosing the older image. There is a step below that checks this
-# rather than trusting it.
+# The glibc a binary is linked against sets the oldest system it can run on.
+# x86_64 is built in an AlmaLinux 8 container (glibc 2.28, what Qt 6.8's own
+# x86-64 libraries need). aarch64 is built on Ubuntu 22.04 (2.35): low enough
+# for Raspberry Pi OS (Debian 12, glibc 2.36) - Qt's official aarch64 tools
+# from 6.8 on need 2.38, so an older base would not help there. Building it on
+# 24.04 would raise the floor to 2.39 and the build would then refuse to start
+# on a Pi. Both jobs check their floor rather than trusting it.
 #
 jobs:
-  build:
+  #
+  # x86_64: built the portable way, in an AlmaLinux 8 container - glibc 2.28,
+  # GCC 14 from gcc-toolset-14 - set up by Installer/portable-setup.sh, the
+  # same script the local Installer/build-portable.sh image uses. The result
+  # runs on AlmaLinux/RHEL 8, Debian 11, Ubuntu 20.04, openSUSE Leap 15 and
+  # everything newer; see Installer/README-portable.md.
+  #
+  # Qt comes from aqtinstall rather than install-qt-action: the action needs
+  # Python 3.9 or newer, and AlmaLinux 8's own python3 is 3.6, so python3.11
+  # from AppStream runs aqtinstall directly. Qt 6.8 is the newest whose
+  # official x86-64 binaries need only glibc 2.28.
+  #
+  x86_64:
+    name: x86_64 (AlmaLinux 8, glibc 2.28)
+    runs-on: ubuntu-22.04
+    container: almalinux:8
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      QT_VERSION: 6.8.3
+      QT_DIR: /opt/Qt/6.8.3/gcc_64
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: sh Installer/portable-setup.sh
+
+      - name: Install Qt
+        run: |
+          dnf -y install python3.11 python3.11-pip
+          python3.11 -m pip install --quiet "aqtinstall>=3.1,<4"
+          python3.11 -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 --outputdir /opt/Qt
+          test -x "$QT_DIR/bin/qmake"
+
+      #
+      # The limits make the bundle step fail if anything shipped needs more than
+      # glibc 2.28 or RHEL 8's libstdc++ (GLIBCXX 3.4.25). TE_WINE_HELPER=ON: a
+      # missing MinGW fails here rather than shipping without the Wine bridge.
+      #
+      - name: Configure
+        run: |
+          . /opt/rh/gcc-toolset-14/enable
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$QT_DIR" \
+            -DTE_BUNDLE_QT=ON \
+            -DTE_WINE_HELPER=ON \
+            -DTE_MAX_GLIBC=2.28 -DTE_MAX_GLIBCXX=3.4.25
+
+      - name: Build
+        run: |
+          . /opt/rh/gcc-toolset-14/enable
+          cmake --build build -j"$(nproc)"
+
+      - name: Verify the bundle resolves against itself
+        working-directory: Bin/linux-x86_64
+        run: |
+          for exe in TaskHelper64.exe TaskHelper32.exe; do
+            if [ ! -f "$exe" ]; then
+              echo "::error::$exe was not built - the Wine bridge is missing from the bundle"; exit 1
+            fi
+          done
+          for bin in TaskExplorer TaskHelper lib/libssl.so.3 plugins/platforms/libqxcb.so; do
+            echo "--- $bin"
+            out=$(env -u LD_LIBRARY_PATH ldd "./$bin")
+            if echo "$out" | grep -q "not found"; then
+              echo "::error::$bin has unresolved libraries"; echo "$out" | grep "not found"; exit 1
+            fi
+            if echo "$out" | grep -q "/opt/Qt"; then
+              echo "::error::$bin resolves Qt from the build container instead of the bundle"; exit 1
+            fi
+          done
+
+      - name: Package
+        id: pack
+        run: |
+          name="TaskExplorer-${{ github.ref_name }}-linux-x86_64"
+          name="${name//\//-}"
+          mkdir -p "staging/TaskExplorer"
+          cp -a Bin/linux-x86_64/. "staging/TaskExplorer/"
+          tar -czf "$name.tar.gz" -C staging TaskExplorer
+          echo "file=$name.tar.gz" >> "$GITHUB_OUTPUT"
+          ls -lh "$name.tar.gz"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: TaskExplorer_linux_x86_64
+          path: ${{ steps.pack.outputs.file }}
+
+  #
+  # aarch64: on the ARM runner - see the Qt note below.
+  #
+  aarch64:
     name: ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
 
@@ -49,11 +147,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
-            runner: ubuntu-22.04
-            qt_host: linux
-            qt_arch: linux_gcc_64
-            qt_version: 6.8.3
           - arch: aarch64
             runner: ubuntu-22.04-arm
             qt_host: linux_arm64

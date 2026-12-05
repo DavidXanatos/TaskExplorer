@@ -681,6 +681,14 @@ public:
 	virtual STATUS Freeze()							{ return ERR(TE_NotSupported); }
 	virtual STATUS UnFreeze()						{ return ERR(TE_NotSupported); }
 
+	//
+	// Asking a process to exit by itself, which it may decline: SIGTERM where
+	// there are signals. Terminate is the request it cannot refuse. Windows has
+	// no per-process form of this - there it is a message to a window, which is
+	// CWndInfo::Quit.
+	//
+	virtual STATUS Quit()							{ return ERR(TE_NotSupported); }
+
 	virtual STATUS SetPowerThrottled(bool Value)	{ Q_UNUSED(Value); return ERR(TE_NotSupported); }
 	virtual STATUS SetCriticalProcess(bool bSet, bool bForce = false)
 													{ Q_UNUSED(bSet); Q_UNUSED(bForce); return ERR(TE_NotSupported); }

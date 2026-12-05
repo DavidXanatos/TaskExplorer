@@ -20,6 +20,8 @@
 
 #else
 #include <unistd.h>
+#include <QStandardPaths>
+#include "DisplayBackend.h"
 
 //
 // On Windows "elevated" means running with an elevated token; the closest
@@ -139,6 +141,9 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+#ifdef WIN32
+	// Windows only: settings from before they were grouped under Xanasoft. On
+	// Linux they are in ~/.config/xanasoft/taskexplorer, see CSettings.
 	QStringList dirs = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
 	if (dirs.count() > 2) { // Note: last 2 are AppDir and AppDir/data
 		QString OldPath;
@@ -153,6 +158,7 @@ int main(int argc, char *argv[])
 			QDir().rename(OldPath, NewPath + "/TaskExplorer");
 		}
 	}
+#endif
 	theConf = new CSettings(AppDir, "TaskExplorer", "Xanasoft");
 
 #ifdef WIN32
@@ -259,6 +265,21 @@ int main(int argc, char *argv[])
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 		QApplication::setAttribute(Qt::AA_DisableWindowContextHelpButton);
+#endif
+
+#ifndef WIN32
+		//
+		// X11 or Wayland, from the options (see DisplayBackend.h): decided before
+		// Qt picks its platform plugin. A previous start with Wayland that never
+		// showed its window sets the option back to X11.
+		//
+		{
+			DisplayBackend::SStart Display = DisplayBackend::Prepare(
+				DisplayBackend::FromString(theConf->GetValue("Options/DisplayServer", "auto").toString()),
+				QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/Xanasoft/TaskExplorer");
+			if (Display.bFellBack)
+				theConf->SetValue("Options/DisplayServer", "x11");
+		}
 #endif
 
 		//new QApplication(argc, argv);
@@ -432,6 +453,9 @@ int main(int argc, char *argv[])
 #endif
 
 		new CTaskExplorer();
+#ifndef WIN32
+		QTimer::singleShot(0, theGUI, []() { DisplayBackend::Started(DisplayBackend::Current(), theGUI, "TaskExplorer"); });
+#endif
 
 		QObject::connect(pApp, SIGNAL(messageReceived(const QString&)), theGUI, SLOT(OnMessage(const QString&)));
 		

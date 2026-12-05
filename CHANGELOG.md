@@ -5,6 +5,28 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 
+## [2.1.1] - 2026-12-05
+
+### Added
+- added an option to query Wine prefixes for Windows details (Linux), the setting had no checkbox before
+- added the Wine prefix and runner of a Wine process to the Details tab
+- added Windows icons for processes running under Wine, read from the resources of their exe
+
+
+### Changed
+- on Linux the graph bar now has 1 row by default
+- the default process name display is now "Binary name (Description)"
+- the "Append *32 to WoW64 processes" option is now called "Append *32 to 32-bit processes", on Linux it marks i386 programs and 32-bit Windows programs under Wine
+- the image type of a process under Wine is now read from its PE image
+- the Certificate tab in the settings is now disabled when the TaskRemote module is not present
+
+### Fixed
+- fixed the Wine helper not starting in prefixes run by a launcher's own Wine build (q4wine, Lutris, Bottles, Proton), it is now started with the wine that runs the prefix instead of the one in PATH
+- fixed the check boxes in the column header menus being cut off at the left edge on Linux
+- fixed Windows programs started by their Unix path (wine /path/to/program.exe) being shown as wine-preloader
+
+
+
 
 ## [2.1.0] - 2026-11-28
 

@@ -6,18 +6,24 @@
 #
 # Usage: Installer/build-portable.sh [qt-prefix]
 #
-#   qt-prefix   the gcc_64 directory of a Qt installation, e.g.
-#               ~/Qt/6.11.1/gcc_64. Defaults to $QTDIR, then to the newest
-#               ~/Qt/*/gcc_64 found.
+#   qt-prefix   the gcc_64 directory of a Qt 6.8 installation, e.g.
+#               ~/Qt/6.8.3/gcc_64. Defaults to $QTDIR, then to the newest
+#               6.8 found in ~/Qt or /opt/Qt.
 #
-# Why the host's Qt is mounted rather than installed in the image: Qt's official
-# Linux binaries are themselves built against glibc 2.34, so they run unchanged
-# inside the image, and there is no sense downloading a second copy. The moc/uic/
-# rcc tools run there too.
+# Qt 6.8 LTS, because its official x86_64 binaries are built on RHEL 8 and need
+# glibc 2.28 - the floor this build aims at. Qt 6.9 and later need 2.34; with
+# one of those the floor check fails the build rather than ship a bundle that
+# would not start where it is meant to.
+#
+# Why the host's Qt is mounted rather than installed in the image: being built
+# for glibc 2.28, it runs unchanged inside the image, moc/uic/rcc included, and
+# there is no sense downloading a second copy.
 #
 # The build output lands in Bin/linux-x86_64 as usual, and the bundle is produced
 # by the ordinary post-build step - except that it now picks up the *container's*
-# libstdc++, libdw and xcb libraries, which is the whole point.
+# libdw, OpenSSL 3 and xcb libraries, which is the whole point. The floors are
+# enforced: anything shipped that needs more than glibc 2.28 or the libstdc++ of
+# RHEL 8 (GLIBCXX 3.4.25) fails the build.
 #
 set -eu
 
@@ -26,7 +32,7 @@ IMAGE=taskexplorer-portable
 
 QTPREFIX="${1:-${QTDIR:-}}"
 if [ -z "$QTPREFIX" ]; then
-	QTPREFIX=$(ls -d "$HOME"/Qt/*/gcc_64 2>/dev/null | sort -V | tail -1 || true)
+	QTPREFIX=$(ls -d "$HOME"/Qt/6.8.*/gcc_64 /opt/Qt/6.8.*/gcc_64 2>/dev/null | sort -V | tail -1 || true)
 fi
 
 if [ -z "$QTPREFIX" ] || [ ! -d "$QTPREFIX/lib" ]; then
@@ -52,21 +58,24 @@ $RUNTIME build -t "$IMAGE" -f "$SRCDIR/Installer/Dockerfile.portable" "$SRCDIR/I
 # compiler paths and the two toolchains are not interchangeable. Sharing one
 # would mean a reconfigure on every switch.
 #
-# :z on the mounts is for SELinux hosts (Fedora, RHEL); harmless elsewhere.
+# label=disable: on SELinux hosts (Fedora, RHEL) the container may read the
+# mounts without their being relabelled - :z would try to relabel the host's
+# Qt, which fails for a root-owned /opt/Qt and is not ours to change anyway.
 #
-$RUNTIME run --rm \
-	-v "$SRCDIR":/src:z \
-	-v "$QTPREFIX":"$QTPREFIX":ro,z \
+$RUNTIME run --rm --security-opt label=disable \
+	-v "$SRCDIR":/src \
+	-v "$QTPREFIX":"$QTPREFIX":ro \
 	-e QTPREFIX="$QTPREFIX" \
 	"$IMAGE" \
 	bash -euc '
+		. /opt/rh/gcc-toolset-14/enable
 		cmake -S /src -B /src/build-portable -G Ninja \
 			-DCMAKE_BUILD_TYPE=Release \
 			-DCMAKE_PREFIX_PATH="$QTPREFIX" \
-			-DTE_BUNDLE_QT=ON
+			-DTE_BUNDLE_QT=ON \
+			-DTE_MAX_GLIBC=2.28 -DTE_MAX_GLIBCXX=3.4.25
 		cmake --build /src/build-portable -j"$(nproc)"
 	'
 
 echo
-echo "build-portable: done. Verify the floor with:"
-echo "  objdump -T $SRCDIR/Bin/linux-x86_64/TaskExplorer | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1"
+echo "build-portable: done - $SRCDIR/Bin/linux-x86_64 runs on glibc 2.28 and later"

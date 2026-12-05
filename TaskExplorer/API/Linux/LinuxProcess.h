@@ -98,6 +98,7 @@ public:
 
 	// ---- lifetime ----
 	virtual STATUS			Terminate(bool bForce);
+	virtual STATUS			Quit();
 	virtual bool			IsSuspended() const;
 	virtual STATUS			Suspend();
 	virtual STATUS			Resume();
@@ -347,6 +348,7 @@ protected:
 	// Previous /proc/<pid>/stat sample, so cpu deltas can be computed without
 	// re-reading the file.
 	ProcFs::SStat			m_LastStat;
+	QString					m_ExeLink;	// /proc/<pid>/exe as last read; a change is an exec
 };
 
 typedef QSharedPointer<CLinuxProcess> CLinuxProcessPtr;

@@ -123,6 +123,10 @@ protected:
 	bool m_bCertChanged = false;
 	bool m_bCertHidden = false;			// the text area is showing the short form
 
+#ifndef WIN32
+	QComboBox* m_pDisplayServer = nullptr;	// X11 or Wayland, at the next start (DisplayBackend.h)
+#endif
+
 private:
 	Ui::SettingsWindow ui;
 

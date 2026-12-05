@@ -57,3 +57,28 @@ Image format
 PNG, square, with transparency. The panel scales to 64x64 preserving aspect
 ratio, so 128x128 or 256x256 sources look best on HiDPI displays. Larger than
 256x256 is wasted.
+
+
+Where these come from
+---------------------
+
+The set covers about seventy distributions (and the ID_LIKE parents their
+derivatives fall back to):
+
+  * Most are the distributor-logo icons of the Papirus icon theme
+    (github.com/PapirusDevelopmentTeam/papirus-icon-theme, release 20260801),
+    licensed GPL-3.0 - see LICENSE-Papirus.txt. Rendered from SVG to 256x256.
+
+  * Those Papirus lacks (AlmaLinux, CentOS, Rocky Linux, Gentoo, elementary OS,
+    Slackware, Garuda, CachyOS, Asahi, KDE neon, Tails, Qubes OS, SUSE and the
+    generic linux.png) are from Simple Icons (simpleicons.org, 16.39.0, CC0-1.0):
+    the glyph in the project's brand colour on a white disc, so it also shows
+    on a dark theme.
+
+The names and logos remain trademarks of their respective projects.
+
+Distributions without a logo of their own here fall back through ID_LIKE:
+Oracle Linux, Nobara, Bazzite and Ultramarine show Fedora's, Amazon Linux
+CentOS's, Mageia OpenMandriva's ("mandriva"). Ubuntu's flavours (Kubuntu,
+Xubuntu, ...) report ID=ubuntu and show Ubuntu's.
+

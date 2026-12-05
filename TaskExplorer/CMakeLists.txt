@@ -108,6 +108,8 @@ set(TE_GUI
     # the views, dialogs and models
 
     main.cpp
+    DisplayBackend.cpp
+    DisplayBackend.h
     stdafx.cpp
     stdafx.h
     version.h
@@ -728,7 +730,8 @@ if(UNIX AND NOT APPLE AND TE_BUNDLE_QT)
     add_dependencies(TaskExplorer TaskHelper)
 
     add_custom_command(TARGET TaskExplorer POST_BUILD
-        COMMAND "${CMAKE_SOURCE_DIR}/Installer/deploy-linux.sh"
+        COMMAND ${CMAKE_COMMAND} -E env "TE_MAX_GLIBC=${TE_MAX_GLIBC}" "TE_MAX_GLIBCXX=${TE_MAX_GLIBCXX}"
+                "${CMAKE_SOURCE_DIR}/Installer/deploy-linux.sh"
                 "${TE_OUTPUT_DIR}"
                 "${TE_QT_PREFIX}"
                 "${TE_OUTPUT_DIR}/TaskExplorer"

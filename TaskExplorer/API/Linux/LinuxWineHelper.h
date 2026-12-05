@@ -20,6 +20,7 @@ struct SWineProcess
 	quint32	ParentPid = 0;
 	QString	ImagePath;	// "C:\\windows\\system32\\services.exe"
 	QString	Name;		// "services.exe"
+	quint64	CreateTime = 0;	// a FILETIME; 0 from a helper that does not say
 };
 
 //
@@ -81,6 +82,16 @@ public:
 
 private:
 	bool				Ensure();
+
+	//
+	// The same request, put to a helper another program already keeps in this
+	// prefix: Wineboxie has one resident in every box that runs something, and
+	// offers it on a socket of the prefix's owner. False when there is none for
+	// this prefix, and then our own is used.
+	//
+	bool				RequestShared(const CVariant& Query, CVariant& Reply, int TimeoutMs);
+
+	class QLocalSocket*	m_pShared = NULL;
 
 	QString				m_Prefix;
 	int					m_Bits;

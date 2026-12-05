@@ -342,6 +342,8 @@ protected:
 
 		int					iColor;
 
+		QString				IconFile;	// the image Icon was taken from
+
 		QSet<int>			Bold;
 	};
 

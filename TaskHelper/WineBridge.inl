@@ -1158,10 +1158,20 @@ static CVariant BuildWineProcessList()
                 DWORD imageChars = MAX_PATH * 2;
                 HANDLE processHandle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,
                     FALSE, processEntry.th32ProcessID);
+                //
+                // When it started, as a FILETIME. Wine's process ids say nothing
+                // about the Linux ones, and several processes can run the same
+                // image: the order they started in is what tells those apart on
+                // the Linux side, which knows it for its processes too.
+                //
+                ULONGLONG createTime = 0;
                 if (processHandle)
                 {
                     if (!QueryFullProcessImageNameW(processHandle, 0, imagePath, &imageChars))
                         imagePath[0] = L'\0';
+                    FILETIME created, exited, kernel, user;
+                    if (GetProcessTimes(processHandle, &created, &exited, &kernel, &user))
+                        createTime = ((ULONGLONG)created.dwHighDateTime << 32) | created.dwLowDateTime;
                     CloseHandle(processHandle);
                 }
 
@@ -1173,6 +1183,8 @@ static CVariant BuildWineProcessList()
                 const WCHAR* pImage = imagePath[0] ? imagePath : processEntry.szExeFile;
                 Entry.Write("Image", pImage, wcslen(pImage), true);
                 Entry.Write("Name", processEntry.szExeFile, wcslen(processEntry.szExeFile), true);
+                if (createTime)
+                    Entry.Write("CreateTime", (uint64)createTime);
                 Entry.Finish();
 
                 List.WriteVariant(Entry);

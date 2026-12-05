@@ -24,18 +24,27 @@
 #
 #   Bundled - Qt, Qt's own ICU build (version-specific, no distro has .73),
 #   the GCC runtime (libstdc++/libgcc_s/libatomic - Qt 6.11 needs
-#   GLIBCXX_3.4.29, newer than several supported distributions provide),
-#   elfutils (libdw/libelf - the helper links them and they are not installed
-#   everywhere), and the xcb-util family plus libxcb-cursor, which Qt 6
-#   requires and which most distributions do not install by default. That last
-#   one is the single most common reason a Qt 6 binary refuses to start.
+#   GLIBCXX_3.4.29, newer than several supported distributions provide; not
+#   when built with RHEL's gcc-toolset, see below), elfutils (libdw/libelf - the
+#   helper links them and they are not installed everywhere) with the libbz2
+#   they were linked against, under whichever name the build host gives it
+#   (Debian: libbz2.so.1.0, Fedora and AlmaLinux: libbz2.so.1; neither name
+#   exists everywhere), libgthread (Qt's libraries need it, it is an
+#   empty compatibility stub since glib 2.32, and openSUSE Leap 16 does not
+#   install it by default), and the xcb-util family plus libxcb-cursor, libxcb-xkb and
+#   libxcb-shape, which Qt 6 requires and which many distributions do not
+#   install by default (openSUSE Leap 15 lacks the last two, Ubuntu 22.04
+#   libxcb-xkb). libxcb-cursor is the single most common reason a Qt 6 binary
+#   refuses to start.
 #
 #   Not bundled - glibc, the OpenGL/X11 client stack, glib/gio, D-Bus,
 #   systemd, fontconfig and freetype: all of these are coupled to the running
 #   system's drivers, buses or configuration, and shipping our own copy is how
-#   you get a binary that starts but renders nothing. Also not bundled:
-#   OpenSSL, on purpose - TLS should use the system's patched libraries, not a
-#   frozen copy of ours.
+#   you get a binary that starts but renders nothing.
+#
+#   OpenSSL 3 (libssl.so.3, libcrypto.so.3) is bundled, as the Windows build
+#   bundles it: Qt's TLS backend needs 3.x, and Fedora 45 ships only OpenSSL 4
+#   (libssl.so.4) unless openssl3-libs is installed.
 #
 set -eu
 
@@ -63,6 +72,11 @@ mkdir -p "$APPDIR/lib"
 #
 PLUGINS="
 platforms/libqxcb.so
+platforms/libqwayland-generic.so
+platforms/libqwayland-egl.so
+wayland-shell-integration/libxdg-shell.so
+wayland-decoration-client/libbradient.so
+wayland-graphics-integration-client/libqt-plugin-wayland-egl.so
 xcbglintegrations/libqxcb-glx-integration.so
 xcbglintegrations/libqxcb-egl-integration.so
 imageformats/libqsvg.so
@@ -79,10 +93,11 @@ networkinformation/libqglib.so
 networkinformation/libqnetworkmanager.so
 "
 #
-# Wayland is deliberately absent. The window enumeration in API/Linux/X11Helper
-# is X11-only, so under a Wayland session the app runs through XWayland and the
-# xcb plugin - which works - whereas a native Wayland plugin would start and
-# then show an empty Windows tab. Better to be honestly X11 than subtly broken.
+# Wayland is bundled: on a Wayland desktop the window uses it, unless Options >
+# Display server says X11, and a start with Wayland that fails falls back to X11
+# (TaskExplorer/DisplayBackend.h). The window enumeration in API/Linux/X11Helper
+# is X11 either way - its own connection to $DISPLAY, XWayland under a Wayland
+# desktop.
 #
 
 #
@@ -98,12 +113,19 @@ libgcc_s.so.1
 libatomic.so.1
 libdw.so.1
 libelf.so.1
+libbz2.so.1.0
+libbz2.so.1
+libgthread-2.0.so.0
+libssl.so.3
+libcrypto.so.3
 libxcb-cursor.so.0
 libxcb-icccm.so.4
 libxcb-image.so.0
 libxcb-keysyms.so.1
 libxcb-render-util.so.0
 libxcb-util.so.1
+libxcb-xkb.so.1
+libxcb-shape.so.0
 libxkbcommon.so.0
 libxkbcommon-x11.so.0
 "
@@ -245,7 +267,33 @@ for rel in $PLUGINS; do
 done
 
 # ---- the non-Qt libraries we ship on purpose ----
+#
+# The GCC runtime (libstdc++, libgcc_s, libatomic) is bundled when the compiler's
+# own is newer than the target may have. Not when the compiler is one of RHEL's
+# toolsets (gcc-toolset, devtoolset): those link the newer parts of the runtime
+# into the binaries (libstdc++_nonshared.a), so the system's libstdc++ is enough
+# on every distribution at least as old as the build host - and a bundled old
+# copy, loaded ahead of a newer system's own, would break what needs the newer
+# one (Mesa's drivers do). The portable build uses gcc-toolset on AlmaLinux 8.
+#
+GCC_RUNTIME_STATIC=0
+nonshared=$(${CC:-gcc} -print-file-name=libstdc++_nonshared.a 2>/dev/null || true)
+if [ -n "$nonshared" ] && [ "$nonshared" != "libstdc++_nonshared.a" ] && [ -f "$nonshared" ]; then
+	GCC_RUNTIME_STATIC=1
+	echo "deploy-linux: the toolchain links the newer GCC runtime statically; the system's libstdc++ is used"
+fi
+
 for soname in $EXTRA_SONAMES; do
+	case "$soname" in
+		libstdc++.so.6|libgcc_s.so.1|libatomic.so.1)
+			[ "$GCC_RUNTIME_STATIC" = 1 ] && continue ;;
+		libbz2.so.*)
+			# Only the name the bundled elfutils were linked against (libdw on
+			# Debian, libelf and libdw on AlmaLinux).
+			for f in "$APPDIR/lib/libdw.so.1" "$APPDIR/lib/libelf.so.1"; do
+				[ -f "$f" ] && ${OBJDUMP:-objdump} -p "$f" 2>/dev/null
+			done | awk '/NEEDED/ {print $2}' | grep -qxF "$soname" || continue ;;
+	esac
 	path=$(resolve_system_soname "$soname")
 
 	if [ -z "$path" ] || [ ! -f "$path" ]; then
@@ -255,6 +303,33 @@ for soname in $EXTRA_SONAMES; do
 
 	copy_lib "$path" "$soname"
 done
+
+#
+# libgthread from older glib (2.56, AlmaLinux 8's - the portable build) lists
+# libraries among what it needs that it calls nothing in - the library is an
+# empty stub: libpcre.so.1, Fedora's name (Debian and Ubuntu say
+# libpcre.so.3), and libgnutls. A name missing on the target stops every
+# program at start. When the stub really uses nothing but glib, those entries
+# are removed and glib, libpthread and libc are what it needs.
+#
+gthread="$APPDIR/lib/libgthread-2.0.so.0"
+if [ -f "$gthread" ]; then
+	extra=$(${OBJDUMP:-objdump} -p "$gthread" 2>/dev/null | awk '/NEEDED/ {print $2}' \
+		| grep -vxE 'libglib-2\.0\.so\.0|libpthread\.so\.0|libc\.so\.6' || true)
+	# Its undefined, non-weak symbols: glib's g_* only, and libc's (versioned @GLIBC).
+	foreign=$(${NM:-nm} -D --undefined-only "$gthread" 2>/dev/null | awk '$1 == "U" {print $2}' | grep -vE '^g_|@GLIBC_' || true)
+	if [ -n "$extra" ]; then
+		if [ -n "$foreign" ]; then
+			echo "deploy-linux: warning: libgthread uses more than glib ($foreign); it needs" $extra
+		elif command -v patchelf >/dev/null 2>&1; then
+			chmod u+w "$gthread"
+			for needed in $extra; do patchelf --remove-needed "$needed" "$gthread"; done
+			echo "deploy-linux: libgthread: unused" $extra "removed from its needs"
+		else
+			echo "deploy-linux: warning: libgthread needs" $extra "- unused, but missing on many distributions; install patchelf"
+		fi
+	fi
+fi
 
 #
 # qt.conf, so Qt looks for plugins next to the application instead of in the
@@ -303,7 +378,7 @@ QT_FLOOR=$(
 BUNDLE_FLOOR=""
 OFFENDERS=""
 
-for f in $BINARIES "$APPDIR"/lib/*.so* "$APPDIR"/plugins/*/*.so; do
+for f in $BINARIES "$APPDIR"/*.so "$APPDIR"/lib/*.so* "$APPDIR"/plugins/*/*.so; do
 	[ -f "$f" ] || continue
 
 	v=$(glibc_floor_of "$f")
@@ -330,5 +405,48 @@ if [ -n "$OFFENDERS" ]; then
 	echo "deploy-linux: this build will not start on a system older than glibc $BUNDLE_FLOOR."
 	echo "deploy-linux: to reach $QT_FLOOR, build on a host with that glibc - see Installer/README-portable.md"
 fi
+
+#
+# The limits (TE_MAX_GLIBC, TE_MAX_GLIBCXX - the portable build sets them):
+# a bundle that needs more than its targets have is refused here, rather than
+# discovered on a user's machine as "version `GLIBC_2.xx' not found". The
+# libstdc++ floor matters as much: the system's libstdc++ is what a toolset
+# build uses, so it must be at least as new as anything shipped asks for.
+#
+glibcxx_floor_of()
+{
+	objdump -T "$1" 2>/dev/null | grep -o 'GLIBCXX_[0-9.]*' | sed 's/GLIBCXX_//' | sort -uV | tail -1
+}
+
+version_gt()	# $1 > $2
+{
+	[ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+}
+
+CXX_FLOOR=""
+CXX_WORST=""
+GLIBC_WORST=""
+for f in $BINARIES "$APPDIR"/*.so "$APPDIR"/lib/*.so* "$APPDIR"/plugins/*/*.so; do
+	[ -f "$f" ] || continue
+	case "$(basename "$f")" in libstdc++.so*|libgcc_s.so*|libatomic.so*) continue ;; esac	# they define these, not need them
+	v=$(glibcxx_floor_of "$f")
+	if [ -n "$v" ] && { [ -z "$CXX_FLOOR" ] || version_gt "$v" "$CXX_FLOOR"; }; then
+		CXX_FLOOR="$v"; CXX_WORST=$(basename "$f")
+	fi
+	v=$(glibc_floor_of "$f")
+	[ -n "$v" ] && [ "$v" = "$BUNDLE_FLOOR" ] && [ -z "$GLIBC_WORST" ] && GLIBC_WORST=$(basename "$f")
+done
+echo "deploy-linux: libstdc++ floor GLIBCXX ${CXX_FLOOR:-none}${CXX_WORST:+ (highest: $CXX_WORST)}"
+
+LIMIT_FAILED=0
+if [ -n "${TE_MAX_GLIBC:-}" ] && [ -n "$BUNDLE_FLOOR" ] && version_gt "$BUNDLE_FLOOR" "${TE_MAX_GLIBC}"; then
+	echo "deploy-linux: ERROR: $GLIBC_WORST needs glibc $BUNDLE_FLOOR, above the limit ${TE_MAX_GLIBC}" >&2
+	LIMIT_FAILED=1
+fi
+if [ -n "${TE_MAX_GLIBCXX:-}" ] && [ -n "$CXX_FLOOR" ] && version_gt "$CXX_FLOOR" "${TE_MAX_GLIBCXX}"; then
+	echo "deploy-linux: ERROR: $CXX_WORST needs GLIBCXX $CXX_FLOOR, above the limit ${TE_MAX_GLIBCXX}" >&2
+	LIMIT_FAILED=1
+fi
+[ "$LIMIT_FAILED" = 0 ] || exit 1
 
 echo "deploy-linux: $copied copied, $skipped already current"

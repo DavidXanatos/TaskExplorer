@@ -15,7 +15,8 @@ TaskHelper              RPATH $ORIGIN/lib
 TaskHelper64.exe        the Wine bridge, run under wine inside a prefix
 TaskHelper32.exe        the same for 32-bit prefixes and processes
 qt.conf                 points Qt at ./plugins
-lib/                    Qt, ICU, libstdc++, elfutils, xcb-util, …
+lib/                    Qt, ICU, elfutils, OpenSSL 3, xcb-util, … (libstdc++
+                        only when the compiler is not RHEL's gcc-toolset)
 plugins/platforms/      libqxcb.so
 plugins/imageformats/   …
 ```
@@ -49,14 +50,20 @@ Two details that are easy to get wrong:
   be incomplete only on a machine that lacks them.
 
 What is deliberately **not** bundled, because shipping our own copy is how you
-get a binary that starts but renders nothing, or that misses security fixes:
-glibc, the OpenGL/X11 client stack, glib/gio, D-Bus, systemd, fontconfig,
-freetype — and OpenSSL, which should always be the system's patched build.
+get a binary that starts but renders nothing: glibc, the OpenGL/X11 client
+stack, glib/gio, D-Bus, systemd, fontconfig, freetype.
 
-Wayland is also absent on purpose: window enumeration in `API/Linux/X11Helper`
-is X11-only, so under a Wayland session the app runs through XWayland and the
-xcb plugin, which works. A native Wayland plugin would start and then show an
-empty Windows tab.
+OpenSSL 3 **is** bundled, as the Windows build bundles it: Qt's TLS backend
+loads `libssl.so.3`, which AlmaLinux 8 does not have (1.1) and Fedora 45 does
+not have either (OpenSSL 4 only). The CA certificates are still the system's.
+
+The Wayland plugins are shipped too. On a Wayland desktop the window uses
+Wayland by default (Options > Display server: automatic, X11 or Wayland, with a
+fallback to X11 when a Wayland start fails - `TaskExplorer/DisplayBackend.h`).
+The Windows tab is the same either way: `API/Linux/X11Helper` opens its own
+connection to `$DISPLAY`, which under a Wayland desktop is XWayland, so it lists
+the windows of programs running through X11/XWayland whichever backend
+TaskExplorer's own window uses.
 
 ## 2. The glibc floor — only solved by the build host
 
@@ -82,34 +89,47 @@ host's own glibc.
 ### Building portably
 
 ```sh
-Installer/build-portable.sh ~/Qt/6.11.1/gcc_64
+Installer/build-portable.sh /opt/Qt/6.8.3/gcc_64
 ```
 
-This builds inside AlmaLinux 9 (glibc 2.34, GCC 11) and mounts the host's Qt,
-which needs no installing because Qt's official binaries are themselves built
-against glibc 2.34. Output goes to `Bin/linux-x86_64` as usual, but the bundled
-runtime libraries now come from the container, so the floor drops to **2.34**.
+This builds inside AlmaLinux 8 (glibc 2.28) with GCC 14 from `gcc-toolset-14`,
+and mounts the host's Qt 6.8, which needs no installing because Qt's official
+x86-64 binaries of 6.8 are themselves built for glibc 2.28. OpenSSL 3 comes
+from EPEL (`openssl3-libs`, 3.5). Output goes to `Bin/linux-x86_64` as usual, and
+the floor is **glibc 2.28**. Needs `podman` or `docker`.
 
-Needs `podman` or `docker`.
+The package list is `Installer/portable-setup.sh`, used by the image and by the
+x86_64 job of `.github/workflows/linux.yml`, which runs in an `almalinux:8`
+container - so CI produces the same bundle.
 
-### Why 2.34 is the target
+- **Why 2.28, and why Qt 6.8.** It is Qt 6.8 LTS's own requirement, so it is
+  the lowest floor achievable without building Qt:
 
-2.34 is Qt 6.11's own requirement, so it is the lowest floor achievable without
-changing Qt:
+  ```sh
+  objdump -T /opt/Qt/6.8.3/gcc_64/lib/libQt6Core.so.6 | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+  ```
 
-```sh
-objdump -T ~/Qt/6.11.1/gcc_64/lib/libQt6Core.so.6 | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
-```
+  Qt 6.9 and later are built on RHEL 9 and need 2.34, which would drop RHEL 8,
+  Debian 11 and Ubuntu 20.04.
+- **No libstdc++ in the bundle.** RHEL's toolsets link the parts of the C++
+  runtime that are newer than the system's into the binaries
+  (`libstdc++_nonshared.a`), so they need only GLIBCXX 3.4.25 (RHEL 8's own
+  libstdc++). `deploy-linux.sh` recognises the toolset and leaves libstdc++ out.
+- **Enforced.** The script sets `TE_MAX_GLIBC=2.28` and `TE_MAX_GLIBCXX=3.4.25`;
+  the bundle step fails if anything shipped needs more - a Qt that is too new,
+  or a library from the wrong place.
+- **Old-library traps handled by `deploy-linux.sh`:** AlmaLinux 8's
+  `libgthread` lists `libpcre.so.1` and `libgnutls.so.30` without using them
+  (it is an empty stub); the entries are removed with `patchelf`, otherwise
+  nothing starts on Debian or Ubuntu. elfutils' `libbz2` is bundled under the
+  name it was linked against (`libbz2.so.1` here, `libbz2.so.1.0` on Debian).
+- The Wine bridge builds with AlmaLinux 8's older MinGW (5.x) too:
+  `TaskHelper/stdafx.h` includes `wincrypt.h` before `iphlpapi.h`, and the
+  resource script gets a stand-in `winres.h` when the toolchain has none.
 
-TaskExplorer's own code already sits exactly there — its only 2.34 symbols are
-`dlopen`, `dlsym` and `__libc_start_main`, none of which can be avoided.
-
-A floor of 2.34 covers, roughly: Ubuntu 22.04 and later, Debian 12 and later,
-RHEL/AlmaLinux/Rocky 9 and later, Fedora 35 and later, openSUSE Leap 15.6 and
-later, and rolling distributions. It excludes RHEL 8, Debian 11 and Ubuntu 20.04
-(all glibc 2.28–2.31). Reaching those would mean building against an older Qt —
-Qt 6.5 LTS is the usual candidate — and measuring its floor with the command
-above rather than assuming one.
+A floor of 2.28 covers AlmaLinux/RHEL/Rocky 8 and later, Debian 10 and later,
+Ubuntu 20.04 and later, openSUSE Leap 15 and later, and rolling distributions.
+Not supported: older glibc, and musl (Alpine).
 
 ### aarch64 needs an older Qt than x86_64
 
@@ -153,13 +173,12 @@ objdump -T Bin/linux-x86_64/TaskHelper | grep __isoc23
 
 ## Status
 
-The bundling in part 1 is verified: the tree was copied to an unrelated
-directory and run with `LD_LIBRARY_PATH` and `QT_PLUGIN_PATH` unset, and every
-Qt library, ICU, libstdc++, the xcb chain, the platform plugin and the image
-format plugins all resolved from the bundle, with nothing from the build
-machine's Qt mapped into the process.
+Verified in December 2026: the container build was run (podman, AlmaLinux 8),
+and the result started and ran on AlmaLinux 8, Debian 11, Ubuntu 20.04 and
+22.04, openSUSE Leap 15.6 and 16, Fedora 45 (GNOME, Wayland) and Arch (KDE,
+Wayland), with no library missing and the system's libstdc++ in use; HTTPS with
+certificate checking worked through the bundled OpenSSL on each.
 
-The container build in part 2 is **not yet verified** — the development machine
-has no container runtime installed, so the recipe has been written but not run.
-Expect to iterate on the package list, and on any place where the source needs a
-newer compiler than GCC 11.
+The x86_64 CI job builds the same way, in an `almalinux:8` container with
+`portable-setup.sh`; the aarch64 job stays on `ubuntu-22.04-arm` with Qt 6.7.3
+(see above).

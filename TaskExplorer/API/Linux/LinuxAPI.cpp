@@ -695,8 +695,20 @@ void CLinuxAPI::UpdateWineIds()
 			std::sort(Ours.begin(), Ours.end(),
 				[](const QSharedPointer<CLinuxProcess>& a, const QSharedPointer<CLinuxProcess>& b)
 				{ return a->GetProcessId() < b->GetProcessId(); });
+			//
+			// A helper that says when each process started is taken at its word
+			// instead: Wine hands a number out again once its process is gone,
+			// so in a prefix that has run for a while the numbers no longer
+			// follow the order of starting.
+			//
+			bool bHaveTimes = true;
+			foreach(const SWineProcess& Peer, Peers)
+				if (!Peer.CreateTime) bHaveTimes = false;
 			std::sort(Peers.begin(), Peers.end(),
-				[](const SWineProcess& a, const SWineProcess& b) { return a.Pid < b.Pid; });
+				[bHaveTimes](const SWineProcess& a, const SWineProcess& b) {
+					if (bHaveTimes && a.CreateTime != b.CreateTime) return a.CreateTime < b.CreateTime;
+					return a.Pid < b.Pid;
+				});
 
 			for (int k = 0; k < Ours.count(); k++)
 			{
