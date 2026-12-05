@@ -1,4 +1,4 @@
-﻿; Use commandline to populate:
+; Use commandline to populate:
 ; ISCC.exe /ORelease TaskExplorer.iss /DMyAppVersion=%Version%
 ;
 
@@ -9,7 +9,7 @@
 #define MyAppCopyright  "(c) 2019-" + CurrentYear + " " + MYAppAuthor
 #define MyAppURL        "https://github.com/DavidXanatos/TaskExplorer"
 
-#include "Languages.iss"
+#include "TaskExplorer-Languages.iss"
 
 
 [Setup]
@@ -34,6 +34,10 @@ UninstallDisplayName={#MyAppName} {#MyAppVersion}
 UninstallDisplayIcon={app}\TaskExplorer.exe
 AppPublisher={#MyAppAuthor}
 
+SetupIconFile=TaskExplorer-Install.ico
+
+LicenseFile=.\Resources\license.rtf
+
 AppMutex=TASKEXPLORER_MUTEX
 DefaultDirName={pf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
@@ -44,9 +48,7 @@ ArchitecturesAllowed=x86 x64 arm64
 ArchitecturesInstallIn64BitMode=x64 arm64
 AllowNoIcons=yes
 AlwaysRestart=no
-LicenseFile=.\Resources\license.txt
 UsedUserAreasWarning=no
-SetupIconFile=TaskExplorerInstall.ico
 SignTool=sha256
 
 ; Handled in code section as always want DirPage for portable mode.
