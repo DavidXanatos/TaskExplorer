@@ -25,7 +25,7 @@ Name: "swedish";             MessagesFile: "isl\Swedish.isl"
 Name: "turkish";             MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "ukrainian";           MessagesFile: "compiler:Languages\Ukrainian.isl"
 Name: "vietnamese";          MessagesFile: "isl\Vietnamese.isl"
-;Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 ;Name: "armenian"; MessagesFile: "compiler:Languages\Armenian.isl"
 ;Name: "bulgarian"; MessagesFile: "compiler:Languages\Bulgarian.isl"
 ;Name: "catalan"; MessagesFile: "compiler:Languages\Catalan.isl"
@@ -213,10 +213,10 @@ vietnamese.CustomPagePortableMode=Giải nén tất cả các tệp vào một t
 vietnamese.RequiresWin7OrLater={#MyAppName} yêu cầu Windows 7 trở lên.
 
 ; Japanese
-;japanese.CustomPageLabel1=インストールタイプの選択
-;japanese.CustomPageLabel2=インストール方法
-;japanese.CustomPageLabel3=インストールモードの選択
-;japanese.CustomPageInstallMode=このコンピュータに {#MyAppName} をインストール
-;japanese.CustomPageUpgradeMode=既存の {#MyAppName} インストールを更新
-;japanese.CustomPagePortableMode=すべてのファイルをポータブル用にディレクトリに抽出
-;japanese.RequiresWin7OrLater={#MyAppName} には Windows 7 以降が必要です。
+japanese.CustomPageLabel1=インストールタイプの選択
+japanese.CustomPageLabel2=インストール方法
+japanese.CustomPageLabel3=インストールモードの選択
+japanese.CustomPageInstallMode=このコンピュータに {#MyAppName} をインストール
+japanese.CustomPageUpgradeMode=既存の {#MyAppName} インストールを更新
+japanese.CustomPagePortableMode=すべてのファイルをポータブル用にディレクトリに抽出
+japanese.RequiresWin7OrLater={#MyAppName} には Windows 7 以降が必要です。
