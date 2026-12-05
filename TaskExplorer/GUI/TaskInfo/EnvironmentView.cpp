@@ -165,7 +165,7 @@ void CEnvironmentView::OnDelete()
 		return;
 	QString Name = m_pVariablesModel->Data(ModelIndex, Qt::EditRole, eName).toString();
 
-	if(QMessageBox("TaskExplorer", tr("Do you want to delete the environment variable %1").arg(Name), QMessageBox::Question, QMessageBox::Yes, QMessageBox::No | QMessageBox::Default | QMessageBox::Escape, QMessageBox::NoButton).exec() != QMessageBox::Yes)
+	if(QMessageBox("TaskExplorer", tr("Do you want to delete the environment variable %1?").arg(Name), QMessageBox::Question, QMessageBox::Yes, QMessageBox::No | QMessageBox::Default | QMessageBox::Escape, QMessageBox::NoButton).exec() != QMessageBox::Yes)
 		return;
 
 	m_pCurProcess->DeleteEnvVariable(Name);

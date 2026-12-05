@@ -130,7 +130,7 @@ QVariant CHeapModel::headerData(int section, Qt::Orientation orientation, int ro
 		{
 			case eAddress: return tr("Address");
 			case eUsed: return tr("Used");
-			case eCommited: return tr("Commited");
+			case eCommited: return tr("Committed");
 			case eEntries: return tr("Entries");
 			case eFlags: return tr("Flags");
 			case eClass: return tr("Class");

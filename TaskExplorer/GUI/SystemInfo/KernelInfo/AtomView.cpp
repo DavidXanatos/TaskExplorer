@@ -123,7 +123,7 @@ void CAtomView::OnDelete()
 	QString Name = m_pAtomModel->Data(ModelIndex, Qt::EditRole, eName).toString();
 	quint32 AtomId = m_pAtomModel->GetItemID(ModelIndex).toUInt();
 
-	if (QMessageBox("TaskExplorer", tr("Do you want to delete the atom: %1").arg(Name), QMessageBox::Question, QMessageBox::Yes, QMessageBox::No | QMessageBox::Default | QMessageBox::Escape, QMessageBox::NoButton).exec() != QMessageBox::Yes)
+	if (QMessageBox("TaskExplorer", tr("Do you want to delete the atom: %1?").arg(Name), QMessageBox::Question, QMessageBox::Yes, QMessageBox::No | QMessageBox::Default | QMessageBox::Escape, QMessageBox::NoButton).exec() != QMessageBox::Yes)
 		return;
 
 	STATUS Status = theSystem->DeleteAtom(AtomId);
