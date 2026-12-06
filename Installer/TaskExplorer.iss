@@ -101,7 +101,7 @@ Type: filesandordirs; Name: "{app}\translations"
 
 [Run]
 ; Start TaskExplorer.
-Filename: "{app}\TaskExplorer.exe"; Parameters: ""; Description: "Start TaskExplorer"; StatusMsg: "Launch TaskExplorer..."; Flags: postinstall nowait runascurrentuser; Check: IsOpenApp
+Filename: "{app}\TaskExplorer.exe"; Parameters: ""; Description: "{cm:StartProgram}"; StatusMsg: "{cm:StartProgram}..."; Flags: postinstall nowait runascurrentuser; Check: IsOpenApp
 ;Filename: "{app}\TaskExplorer.exe"; Parameters: "-autorun"; StatusMsg: "Launch TaskExplorer..."; Flags: runasoriginaluser nowait; Check: not IsPortable
 
 
@@ -183,6 +183,7 @@ begin
   // Language values for TaskExplorer.ini.
   case Lowercase(Language) of
     'english': Result := 'en';
+    'brazilianportuguese': Result := 'pt_BR';
     'chinesesimplified': Result := 'zh_CN';
     'chinesetraditional': Result := 'zh_TW';
     'dutch': Result := 'nl';
@@ -193,7 +194,6 @@ begin
     'japanese': Result := 'ja';
     'korean': Result := 'ko';
     'polish': Result := 'pl';
-    'brazilianportuguese': Result := 'pt_BR';
     'portuguese': Result := 'pt_PT';
     'russian': Result := 'ru';
     'spanish': Result := 'es';
@@ -755,7 +755,7 @@ begin
   // Create a new label in the footer area (far-left aligned)
   FooterLinkLabel := TLabel.Create(WizardForm);
   FooterLinkLabel.Parent := WizardForm;
-  FooterLinkLabel.Caption := 'Visit our website!';
+  FooterLinkLabel.Caption := CustomMessage('VisitOurWebsite');
   FooterLinkLabel.Font.Style := [fsUnderline]; // Underline for hyperlink effect
   FooterLinkLabel.Font.Color := clBlue; // Blue color like a hyperlink
   FooterLinkLabel.Cursor := crHand; // Hand cursor to indicate it's clickable

@@ -49,6 +49,7 @@ CustomPageInstallMode=Install {#MyAppName} on this computer
 CustomPageUpgradeMode=Update existing {#MyAppName} installation
 CustomPagePortableMode=Extract all files to a directory for portable use
 RequiresWin7OrLater={#MyAppName} requires Windows 7 or later.
+VisitOurWebsite=Visit our website!
 
 ; Brazilian Portuguese
 BrazilianPortuguese.CustomPageLabel1=Selecione Tipo de Instalação
@@ -122,6 +123,7 @@ Italian.CustomPageUpgradeMode=Aggiorna l'installazione esistente di {#MyAppName}
 Italian.CustomPagePortableMode=Estrai tutti i file in una directory per uso portabile
 Italian.RequiresWin7OrLater={#MyAppName} richiede Windows 7 o superiore.
 Italian.StartProgram=Esegui {#MyAppName}
+VisitOurWebsite=Visita il nostro sito web!
 Italian.AdditionalIcons=Collegamenti:
 Italian.CreateDesktopIcon=Crea collegamento programma sul &desktop
 Italian.CreateQuickLaunchIcon=Crea collegamento programma nella &barra 'Avvio veloce'
