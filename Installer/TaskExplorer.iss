@@ -3,13 +3,13 @@
 ;
 
 #define MyAppName       "TaskExplorer"
+# define MyAppversion() GetVersionComponents('.\Build\TaskExplorer.exe', Local[0], Local[1], Local[2], Local[3]), str(Local[0]) + "." + str(Local[1]) + "." + str(Local[2])
 #define CurrentYear     GetDateTimeString('yyyy','','')
-; #define MyAppVersion    "1.6.0"
 #define MyAppAuthor     "DavidXanatos (xanasoft.com)"
-#define MyAppCopyright  "(c) 2019-" + CurrentYear + " " + MYAppAuthor
+#define MyAppCopyright  "(c) 2019-" + CurrentYear + " " + MyAppAuthor
 #define MyAppURL        "https://github.com/DavidXanatos/TaskExplorer"
 
-#include "Languages.iss"
+#include "TaskExplorer.Languages.iss"
 
 
 [Setup]
@@ -30,24 +30,30 @@ AppUpdatesURL={#MyAppURL}
 
 AppCopyright={#MyAppCopyright}
 
-UninstallDisplayName={#MyAppName} {#MyAppVersion}
+UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\TaskExplorer.exe
 AppPublisher={#MyAppAuthor}
 
+ShowLanguageDialog=yes
+UsePreviousLanguage=no
+LanguageDetectionMethod=uilanguage
+
+SetupIconFile=TaskExplorer.ico
+
+LicenseFile=.\Resources\license.rtf
+
 AppMutex=TASKEXPLORER_MUTEX
-DefaultDirName={pf}\{#MyAppName}
+DefaultDirName={commonpf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 Uninstallable=not IsPortable
 OutputBaseFilename={#MyAppName}-v{#MyAppVersion}
 Compression=lzma
-ArchitecturesAllowed=x86 x64 arm64
-ArchitecturesInstallIn64BitMode=x64 arm64
+ArchitecturesAllowed=x86 x64compatible arm64
+ArchitecturesInstallIn64BitMode=x64compatible arm64
 AllowNoIcons=yes
 AlwaysRestart=no
-LicenseFile=.\Resources\license.txt
 UsedUserAreasWarning=no
-SetupIconFile=TaskExplorerInstall.ico
-SignTool=sha256
+;SignTool=sha256
 
 ; Handled in code section as always want DirPage for portable mode.
 DisableDirPage=no
@@ -96,7 +102,7 @@ Type: filesandordirs; Name: "{app}\translations"
 
 [Run]
 ; Start TaskExplorer.
-Filename: "{app}\TaskExplorer.exe"; Parameters: ""; Description: "Start TaskExplorer"; StatusMsg: "Launch TaskExplorer..."; Flags: postinstall nowait runascurrentuser; Check: IsOpenApp
+Filename: "{app}\TaskExplorer.exe"; Parameters: ""; Description: "{cm:StartProgram}"; StatusMsg: "{cm:StartProgram}..."; Flags: postinstall nowait runascurrentuser; Check: IsOpenApp
 ;Filename: "{app}\TaskExplorer.exe"; Parameters: "-autorun"; StatusMsg: "Launch TaskExplorer..."; Flags: runasoriginaluser nowait; Check: not IsPortable
 
 
@@ -178,6 +184,7 @@ begin
   // Language values for TaskExplorer.ini.
   case Lowercase(Language) of
     'english': Result := 'en';
+    'brazilianportuguese': Result := 'pt_BR';
     'chinesesimplified': Result := 'zh_CN';
     'chinesetraditional': Result := 'zh_TW';
     'dutch': Result := 'nl';
@@ -188,7 +195,6 @@ begin
     'japanese': Result := 'ja';
     'korean': Result := 'ko';
     'polish': Result := 'pl';
-    'brazilianportuguese': Result := 'pt_BR';
     'portuguese': Result := 'pt_PT';
     'russian': Result := 'ru';
     'spanish': Result := 'es';
@@ -750,7 +756,7 @@ begin
   // Create a new label in the footer area (far-left aligned)
   FooterLinkLabel := TLabel.Create(WizardForm);
   FooterLinkLabel.Parent := WizardForm;
-  FooterLinkLabel.Caption := 'Visit our website!';
+  FooterLinkLabel.Caption := CustomMessage('VisitOurWebSite');
   FooterLinkLabel.Font.Style := [fsUnderline]; // Underline for hyperlink effect
   FooterLinkLabel.Font.Color := clBlue; // Blue color like a hyperlink
   FooterLinkLabel.Cursor := crHand; // Hand cursor to indicate it's clickable
