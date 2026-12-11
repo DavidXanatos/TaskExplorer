@@ -205,8 +205,7 @@
       <QtRccFileName>qrc_%(Filename).cpp</QtRccFileName>
     </QtRcc>
     <PostBuildEvent>
-      <Command>
-      </Command>
+      <Command>cmd /c "cd "$(SolutionDir)ProcessHacker\" &amp; "$(SolutionDir)ProcessHacker\tools\CustomBuildTool\bin_old\Release\AMD64\CustomBuildTool.exe" -kph-sign "$(OutDir)$(TargetName)$(TargetExt)""</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
@@ -304,8 +303,7 @@
       <QtRccFileName>qrc_%(Filename).cpp</QtRccFileName>
     </QtRcc>
     <PostBuildEvent>
-      <Command>
-      </Command>
+      <Command>cmd /c "cd "$(SolutionDir)ProcessHacker\" &amp; "$(SolutionDir)ProcessHacker\tools\CustomBuildTool\bin_old\Release\AMD64\CustomBuildTool.exe" -kph-sign "$(OutDir)$(TargetName)$(TargetExt)""</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -347,8 +345,7 @@
       <QtRccFileName>qrc_%(Filename).cpp</QtRccFileName>
     </QtRcc>
     <PostBuildEvent>
-      <Command>
-      </Command>
+      <Command>cmd /c "cd "$(SolutionDir)ProcessHacker\" &amp; "$(SolutionDir)ProcessHacker\tools\CustomBuildTool\bin_old\Release\AMD64\CustomBuildTool.exe" -kph-sign "$(OutDir)$(TargetName)$(TargetExt)""</Command>
     </PostBuildEvent>
     <QtTranslation>
       <BuildAction>lupdate_lrelease</BuildAction>
@@ -439,8 +436,7 @@
       <QtRccFileName>qrc_%(Filename).cpp</QtRccFileName>
     </QtRcc>
     <PostBuildEvent>
-      <Command>
-      </Command>
+      <Command>cmd /c "cd "$(SolutionDir)ProcessHacker\" &amp; "$(SolutionDir)ProcessHacker\tools\CustomBuildTool\bin_old\Release\AMD64\CustomBuildTool.exe" -kph-sign "$(OutDir)$(TargetName)$(TargetExt)""</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -510,6 +506,8 @@
     </ClCompile>
     <ClCompile Include="GUI\RunAsDialog.cpp" />
     <ClCompile Include="GUI\StatsView.cpp" />
+    <ClCompile Include="GUI\SystemInfo\AutostartViewBase.cpp" />
+    <ClCompile Include="GUI\SystemInfo\AutostartsView.cpp" />
     <ClCompile Include="GUI\SystemInfo\CPUView.cpp" />
     <ClCompile Include="GUI\SystemInfo\DiskView.cpp" />
     <ClCompile Include="GUI\SystemInfo\DnsCacheView.cpp" />
@@ -564,6 +562,8 @@
     <ClCompile Include="GUI\TaskInfo\TokenView.cpp" />
     <ClCompile Include="GUI\TaskInfo\CGroupView.cpp" />
     <ClCompile Include="GUI\TaskInfo\SecurityView.cpp" />
+    <ClCompile Include="GUI\TaskInfo\LimitsView.cpp" />
+    <ClCompile Include="GUI\TaskInfo\SignalsView.cpp" />
     <ClCompile Include="GUI\TaskInfo\WindowsView.cpp" />
     <ClCompile Include="GUI\TaskView.cpp" />
     <ClCompile Include="GUI\WaitChainDialog.cpp" />
@@ -788,6 +788,22 @@
       <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
       <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
     </QtMoc>
+    <QtMoc Include="GUI\TaskInfo\LimitsView.h">
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|x64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+    </QtMoc>
+    <QtMoc Include="GUI\TaskInfo\SignalsView.h">
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|x64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+      <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
+    </QtMoc>
     <QtMoc Include="GUI\TaskInfo\WindowsView.h">
       <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
       <ForceInclude Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">stdafx.h;../../GUI/TaskInfo/%(Filename)%(Extension)</ForceInclude>
@@ -968,6 +984,8 @@
     <QtMoc Include="GUI\TaskInfo\DotNetView.h" />
     <QtMoc Include="GUI\TaskInfo\GDIView.h" />
     <QtMoc Include="GUI\SystemInfo\CPUView.h" />
+    <QtMoc Include="GUI\SystemInfo\AutostartViewBase.h" />
+    <QtMoc Include="GUI\SystemInfo\AutostartsView.h" />
     <QtMoc Include="GUI\SystemInfo\DiskView.h" />
     <QtMoc Include="GUI\SystemInfo\GPUView.h" />
     <QtMoc Include="GUI\SystemInfo\NetworkView.h" />
@@ -1044,6 +1062,7 @@
     <QtTranslation Include="taskexplorer_it.ts">
       <FileType>Document</FileType>
     </QtTranslation>
+    <QtTranslation Include="taskexplorer_ja.ts" />
     <QtTranslation Include="taskexplorer_pl.ts">
       <FileType>Document</FileType>
     </QtTranslation>

@@ -5,6 +5,90 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 
+goto parent/service/... by pid and so on 
+
+add RpcView functionality !
+
+todo: improve gpu performance counters
+
+todo: debug log add clear / add: trace log cleanup options
+
+add custom symbol loading option
+
+todo: fix PhGetJobBasicUiRestrictions fails for system jobs liek created by sandboxie
+
+todo: open job objects as system
+
+
+
+
+
+todo: improve installer (make it update dyndata instantly)
+todo: add updater and new dynData update method 
+
+todo: custom security dialog
+todo: add more stats from si stats
+todo: add NPU columns to processes
+todo: add GPU and NPU to per process stats
+
+
+
+todo fix enable/disable privileges error 0xffffffff
+
+
+## [Unreleased]
+
+### Added
+- added Scheduled Tasks & Autostart tab to the system overview (Windows), the Task Scheduler entries, the registry Run/RunOnce keys and the Startup folders, each with its program icon, the counterpart of the Linux Timers & Autostart tab
+
+### Changed
+- the Timers & Autostart (Linux) and Scheduled Tasks & Autostart (Windows) tabs now share one base view, so both platforms show the same columns and behave the same way
+
+### Fixed
+- fixed packaged (UWP/MSIX) apps showing a generic or missing icon, their real tile logo is now loaded from the package
+
+
+## [2.2.0] - 2026-12-05
+
+### Added
+- added D-Bus tab to the system overview
+- added Limits tab to the process view (Linux), shows the resource limits of a process and allows changing them
+- added Signals tab to the process view (Linux), shows which signals are handled, ignored, blocked and pending
+- added "Send signal" menu with the full signal list to the process list (Linux)
+- added nice level and I/O priority entries to the Priority menus for Linux processes and threads
+- added "Scheduling" menu to change the scheduling policy (other, batch, idle, FIFO, round robin) of processes and threads (Linux)
+- added the scheduling policy and realtime priority to the Task Server protocol, the Base priority column now shows e.g. "FIFO (50)"
+- added "PSS (slow)" process column, the proportional set size from smaps_rollup (Linux)
+- added "Traced by" process column, the debugger or tracer attached to a process (Linux)
+- added "Wait channel" thread column, the kernel function a thread is waiting in (Linux)
+- added the kernel part of a thread's stack to the stack view (Linux)
+- added "Locks" handle column, the file locks held through a descriptor (Linux)
+- added "Shell in Container" to the Miscellaneous menu, opens a shell inside the namespaces of a containerised process (Linux)
+- added Journal tab to the system overview, a filterable view of the systemd journal with live follow (Linux)
+- added "Show in Journal" to the Miscellaneous menu, "View Log" of a service now opens the Journal tab (Linux)
+- added Mounts sub tab to the System tab, the mount table of any mount namespace and which processes use a mount (Linux)
+- added Kernel Parameters sub tab to the System tab, browse and edit /proc/sys and compare with the sysctl.d configuration (Linux)
+- added Devices sub tab to the System tab, the PCI and USB devices with their driver and power state (Linux)
+- added Timers & Autostart tab to the system overview, systemd timers, cron jobs and XDG autostart entries (Linux)
+- added eBPF sub tab to the System tab, the loaded eBPF programs and maps, who holds them and where they are attached (Linux)
+- added Firewall sub tab to the System tab, the nftables rule set of any network namespace as a tree (Linux)
+- added Polkit tab to the system overview, the polkit actions with their defaults and what the current user is allowed (Linux)
+- added "Trace System Calls..." to the Miscellaneous menu, a live strace like view of a process with summary, no strace needed (Linux)
+- added "Profile..." to the Miscellaneous menu, samples a process and shows its hottest functions with callers and callees, no perf needed (Linux)
+
+### Changed
+- setting the nice level or I/O priority of a Linux process now applies to all its threads, not only the main thread
+- the system tab and process tab panels can now be made much narrower, a page that does not fit is cut off instead of holding the panel open
+- tree views no longer refuse to get smaller than their preferred size
+
+### Fixed
+- fixed the thread State column always showing "Unknown" on Linux
+- fixed the namespace information being empty when the init process could not be read (Linux)
+- fixed the kernel stack being lost when the user stack of a remote thread could not be traced
+- fixed the disk names in the Disk tab showing as "Disk 4294967295" on Linux, they now show the model and device, e.g. "Corsair MP400 (nvme0n1)"
+- fixed disks on Linux showing the mount points of other disks of the same kind, mount points on encrypted, LVM and RAID volumes are now shown on the disks they are on
+
+
 ## [2.1.1] - 2026-12-05
 
 ### Added
@@ -1086,6 +1170,3 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 ## [0.0.1] - 2019-05-30
 ### Added
 - ProcessHacker Library integration
-
-
-

@@ -200,6 +200,8 @@ set(TE_GUI
     GUI/Search/StringView.h
     GUI/SystemInfo/CPUView.cpp
     GUI/SystemInfo/CPUView.h
+    GUI/SystemInfo/AutostartViewBase.cpp
+    GUI/SystemInfo/AutostartViewBase.h
     GUI/SystemInfo/DiskView.cpp
     GUI/SystemInfo/DiskView.h
     GUI/SystemInfo/DnsCacheView.cpp
@@ -249,6 +251,10 @@ set(TE_GUI
     GUI/TaskInfo/JobView.h
     GUI/TaskInfo/SecurityView.cpp
     GUI/TaskInfo/SecurityView.h
+    GUI/TaskInfo/LimitsView.cpp
+    GUI/TaskInfo/LimitsView.h
+    GUI/TaskInfo/SignalsView.cpp
+    GUI/TaskInfo/SignalsView.h
     GUI/TaskInfo/TokenView.cpp
     GUI/TaskInfo/TokenView.h
     GUI/TaskInfo/HandlesView.cpp
@@ -396,6 +402,8 @@ set(TE_CORE_WIN
 set(TE_GUI_WIN
     # views that only have meaning on Windows
 
+    GUI/SystemInfo/AutostartsView.cpp
+    GUI/SystemInfo/AutostartsView.h
     GUI/DriverWindow.cpp
     GUI/PlatformAbout.cpp
     GUI/DriverWindow.h
@@ -517,11 +525,41 @@ set(TE_CORE_LINUX
 
 set(TE_GUI_LINUX
     #
-    # Empty, and that is the point: there is no longer such a thing as a view
-    # that "only has meaning on Linux" from the build's side of things. Which
-    # tabs a target deserves is decided when it is looked at - see
-    # CTaskInfoView::InitializeTabs.
+    # Which tabs a target deserves is decided when it is looked at - see
+    # CTaskInfoView::InitializeTabs - so per-target views are portable. The one
+    # exception is a view that talks to a local Linux facility directly rather
+    # than through CSystemAPI, and so needs a library only this platform has.
     #
+    GUI/SystemInfo/DBusView.cpp
+    GUI/SystemInfo/DBusView.h
+    #
+    # And the same for the other tabs that read this machine directly - the
+    # journal, mounts, /proc/sys, /sys devices, timers and autostart.
+    #
+    GUI/SystemInfo/JournalView.cpp
+    GUI/SystemInfo/JournalView.h
+    GUI/SystemInfo/MountsView.cpp
+    GUI/SystemInfo/MountsView.h
+    GUI/SystemInfo/KernelParamsView.cpp
+    GUI/SystemInfo/KernelParamsView.h
+    GUI/SystemInfo/DevicesView.cpp
+    GUI/SystemInfo/DevicesView.h
+    GUI/SystemInfo/TimersView.cpp
+    GUI/SystemInfo/TimersView.h
+    #
+    # Group 4: the system-call trace and the profiler (windows that run
+    # TaskHelper's -strace and -profile modes), eBPF, the firewall, polkit.
+    #
+    GUI/SyscallTraceWindow.cpp
+    GUI/SyscallTraceWindow.h
+    GUI/ProfileWindow.cpp
+    GUI/ProfileWindow.h
+    GUI/SystemInfo/BpfView.cpp
+    GUI/SystemInfo/BpfView.h
+    GUI/SystemInfo/FirewallView.cpp
+    GUI/SystemInfo/FirewallView.h
+    GUI/SystemInfo/PolkitView.cpp
+    GUI/SystemInfo/PolkitView.h
 )
 
 

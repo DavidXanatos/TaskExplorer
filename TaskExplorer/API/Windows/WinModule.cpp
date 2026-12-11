@@ -490,6 +490,7 @@ void CWinModule::InitAsyncData(const QString& PackageFullName)
 	Params["FileNameNt"] = m_FileNameNt;
 	Params["PackageFullName"] = PackageFullName;
 	Params["IsSubsystemProcess"] = m_IsSubsystemProcess;
+	Params["ProcessId"] = m_ProcessId;		// for the packaged-app icon lookup below
 
 	// Note: this instance of CWinModule may be deleted before the async proces finishes,
 	// so to make things simple and avoid emmory leaks we pass all params and results as a QVariantMap
@@ -522,12 +523,34 @@ QVariantMap CWinModule::InitAsyncData(QVariantMap Params)
 
 	if (!IsSubsystemProcess)
 	{
-		HICON SmallIcon;
-		HICON LargeIcon;
-		if (!PhExtractIcon(FileNameWin32->Buffer, &LargeIcon, &SmallIcon))
+		HICON SmallIcon = NULL;
+		HICON LargeIcon = NULL;
+
+		//
+		// A packaged (UWP / MSIX) app's real icon is the tile logo stored in the
+		// package, not the exe's embedded icon - which for these is usually a
+		// generic placeholder or missing altogether (#38). Resolve the package
+		// logo first, and fall back to the exe icon only when there is no
+		// package or no logo. The resolver uses COM (the start menu property
+		// store and the MRT resource map), so COM is brought up just for the
+		// call on this worker thread.
+		//
+		if (PackageFullName && PackageFullName->Length)
 		{
-			LargeIcon = NULL;
-			SmallIcon = NULL;
+			HANDLE ProcessId = (HANDLE)Params["ProcessId"].toULongLong();
+			const HRESULT hrInit = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+			PhAppResolverGetPackageIcon(ProcessId, PackageFullName, &LargeIcon, &SmallIcon, USER_DEFAULT_SCREEN_DPI);
+			if (SUCCEEDED(hrInit))
+				CoUninitialize();
+		}
+
+		if (!SmallIcon && !LargeIcon)
+		{
+			if (!PhExtractIcon(FileNameWin32->Buffer, &LargeIcon, &SmallIcon))
+			{
+				LargeIcon = NULL;
+				SmallIcon = NULL;
+			}
 		}
 
 		if (SmallIcon)

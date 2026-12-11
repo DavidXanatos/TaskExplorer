@@ -15,6 +15,15 @@
 #include "NetworkView.h"
 #include "GPUView.h"
 #include "DnsCacheView.h"
+#ifdef WIN32
+#include "AutostartsView.h"
+#endif
+#ifndef WIN32
+#include "DBusView.h"
+#include "PolkitView.h"
+#include "JournalView.h"
+#include "TimersView.h"
+#endif
 
 CSystemInfoView::CSystemInfoView(bool bAsWindow, QWidget* patent) 
 	: CTabPanel(patent)
@@ -136,6 +145,47 @@ void CSystemInfoView::InitializeTabs()
 	//m_ServicesTab = AddTab(m_pServicesView, ServiceTabLabel(theSystem.data()));
 	m_ServicesTab = AddTab(m_pServicesView, tr("Services"));
 	m_TabFeature.insert(m_ServicesTab, CSystemAPI::eFeatServices);
+
+#ifdef WIN32
+	//
+	// The Windows counterpart of the Linux "Timers & Autostart" tab: the Task
+	// Scheduler, the Run keys and the Startup folders, in the same columns. It
+	// reads this machine directly, so like that tab it is local only.
+	//
+	m_pAutostartsView = new CAutostartsView(this);
+	m_LocalOnlyTabs.append(AddTab(m_pAutostartsView, tr("Scheduled Tasks && Autostart"), true, CSystemAPI::eOsWindows));
+#endif
+
+#ifndef WIN32
+	//
+	// The objects on the system and session bus. Linux only, and only for the
+	// machine this runs on: the view talks to the bus itself rather than going
+	// through CSystemAPI, so there is nothing a Task Server could answer it with.
+	//
+	m_pDBusView = new CDBusView(this);
+	m_DBusTab = AddTab(m_pDBusView, tr("D-Bus"), true, CSystemAPI::eOsLinux);
+	m_LocalOnlyTabs.append(m_DBusTab);
+
+	//
+	// Beside D-Bus, since polkit is asked over it and decides what callers on
+	// the bus may do.
+	//
+	m_pPolkitView = new CPolkitView(this);
+	m_LocalOnlyTabs.append(AddTab(m_pPolkitView, tr("Polkit"), true, CSystemAPI::eOsLinux));
+
+	//
+	// The same kind: each reads this machine itself - journalctl, systemctl
+	// and the crontabs - so for a remote target they are greyed rather than
+	// showing the wrong machine. (Mounts, kernel parameters and devices are
+	// sub tabs of System, beside the kernel modules.)
+	//
+	m_pJournalView = new CJournalView(this);
+	m_JournalTab = AddTab(m_pJournalView, tr("Journal"), true, CSystemAPI::eOsLinux);
+	m_LocalOnlyTabs.append(m_JournalTab);
+
+	m_pTimersView = new CTimersView(this);
+	m_LocalOnlyTabs.append(AddTab(m_pTimersView, tr("Timers && Autostart"), true, CSystemAPI::eOsLinux));
+#endif
 }
 
 void CSystemInfoView::OnTab(int tabIndex)
@@ -280,6 +330,31 @@ void CSystemInfoView::UpdateTabAvailability()
 				? tr("This machine runs Windows, which has no such notion.")
 				: tr("This machine does not run Windows, which is where this comes from.")));
 	}
+
+	//
+	// After the platform test, which already covers a Windows target.
+	//
+	if (pSystem && pSystem->GetOsType() == CSystemAPI::eOsLinux && !pSystem->IsLocal())
+	{
+		foreach(int Tab, m_LocalOnlyTabs)
+			SetTabEnabled(Tab, false, tr("This is only shown for the machine this program runs on."));
+	}
+}
+
+bool CSystemInfoView::ShowJournal(const QString& Unit, quint64 Pid)
+{
+#ifndef WIN32
+	if (m_JournalTab == -1 || !IsTabVisible(m_JournalTab))
+		return false;
+	const int Index = m_pTabs->indexOf(m_pJournalView);
+	if (Index < 0 || !m_pTabs->isTabEnabled(Index))
+		return false;
+	m_pTabs->setCurrentIndex(Index);
+	m_pJournalView->ShowFor(Unit, Pid);
+	return true;
+#else
+	return false;
+#endif
 }
 
 void CSystemInfoView::Refresh()

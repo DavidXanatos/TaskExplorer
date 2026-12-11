@@ -242,6 +242,12 @@
     <ClCompile Include="GUI\SystemInfo\DnsCacheView.cpp">
       <Filter>TaskExplorer\SystemInfo</Filter>
     </ClCompile>
+    <ClCompile Include="GUI\SystemInfo\AutostartViewBase.cpp">
+      <Filter>TaskExplorer\SystemInfo</Filter>
+    </ClCompile>
+    <ClCompile Include="GUI\SystemInfo\AutostartsView.cpp">
+      <Filter>TaskExplorer\SystemInfo</Filter>
+    </ClCompile>
     <ClCompile Include="GUI\Models\PoolModel.cpp">
       <Filter>TaskExplorer\Models</Filter>
     </ClCompile>
@@ -270,9 +276,6 @@
       <Filter>TaskExplorer</Filter>
     </ClCompile>
     <ClCompile Include="GUI\WaitChainDialog.cpp">
-      <Filter>TaskExplorer</Filter>
-    </ClCompile>
-    <ClCompile Include="GUI\PlatformAbout.cpp">
       <Filter>TaskExplorer</Filter>
     </ClCompile>
     <ClCompile Include="GUI\DynDataUpdater.cpp">
@@ -321,6 +324,12 @@
       <Filter>TaskExplorer</Filter>
     </ClCompile>
     <ClCompile Include="GUI\TaskInfo\SecurityView.cpp">
+      <Filter>TaskExplorer\TaskInfo</Filter>
+    </ClCompile>
+    <ClCompile Include="GUI\TaskInfo\LimitsView.cpp">
+      <Filter>TaskExplorer\TaskInfo</Filter>
+    </ClCompile>
+    <ClCompile Include="GUI\TaskInfo\SignalsView.cpp">
       <Filter>TaskExplorer\TaskInfo</Filter>
     </ClCompile>
     <ClCompile Include="GUI\TaskInfo\CGroupView.cpp">
@@ -552,6 +561,12 @@
     <QtMoc Include="GUI\SystemInfo\DnsCacheView.h">
       <Filter>TaskExplorer\SystemInfo</Filter>
     </QtMoc>
+    <QtMoc Include="GUI\SystemInfo\AutostartViewBase.h">
+      <Filter>TaskExplorer\SystemInfo</Filter>
+    </QtMoc>
+    <QtMoc Include="GUI\SystemInfo\AutostartsView.h">
+      <Filter>TaskExplorer\SystemInfo</Filter>
+    </QtMoc>
     <QtMoc Include="GUI\Models\PoolModel.h">
       <Filter>TaskExplorer\Models</Filter>
     </QtMoc>
@@ -616,6 +631,12 @@
       <Filter>TaskExplorer</Filter>
     </QtMoc>
     <QtMoc Include="GUI\TaskInfo\SecurityView.h">
+      <Filter>TaskExplorer\TaskInfo</Filter>
+    </QtMoc>
+    <QtMoc Include="GUI\TaskInfo\LimitsView.h">
+      <Filter>TaskExplorer\TaskInfo</Filter>
+    </QtMoc>
+    <QtMoc Include="GUI\TaskInfo\SignalsView.h">
       <Filter>TaskExplorer\TaskInfo</Filter>
     </QtMoc>
     <QtMoc Include="GUI\TaskInfo\CGroupView.h">
@@ -727,6 +748,9 @@
       <Filter>Translation Files</Filter>
     </QtTranslation>
     <QtTranslation Include="taskexplorer_pt.ts">
+      <Filter>Translation Files</Filter>
+    </QtTranslation>
+    <QtTranslation Include="taskexplorer_ja.ts">
       <Filter>Translation Files</Filter>
     </QtTranslation>
   </ItemGroup>

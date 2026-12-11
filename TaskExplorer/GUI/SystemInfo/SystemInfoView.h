@@ -8,6 +8,7 @@ class CHandlesView;
 class CSocketsView;
 class CServicesView;
 #ifdef WIN32
+class CAutostartsView;
 #endif
 //class CDriversView;
 class CDnsCacheView;
@@ -16,6 +17,12 @@ class CRAMView;
 class CDiskView;
 class CNetworkView;
 class CGPUView;
+#ifndef WIN32
+class CDBusView;
+class CPolkitView;
+class CJournalView;
+class CTimersView;
+#endif
 
 class CSystemInfoView : public CTabPanel
 {
@@ -40,6 +47,13 @@ public:
 		eServicesView,
 		eTabCount
 	};
+
+	//
+	// Brings the Journal tab to the front with these filters - "Show in
+	// journal" on a process or a service. Returns false when there is no such
+	// tab (Windows) or it is hidden or unavailable, so the caller can fall back.
+	//
+	bool				ShowJournal(const QString& Unit, quint64 Pid);
 
 signals:
 	//
@@ -111,6 +125,20 @@ protected:
 	int					m_DiskTab;
 	int					m_NetworkTab;
 
+	//
+	// D-Bus is read straight off this machine's bus - nothing on the wire
+	// carries it - so the tab only means anything while the local machine is
+	// the one being shown.
+	//
+	int					m_DBusTab = -1;
+
+	//
+	// The same for every tab that reads this machine directly - D-Bus and the
+	// Linux ones after it (journal, timers).
+	//
+	QList<int>			m_LocalOnlyTabs;
+	int					m_JournalTab = -1;
+
 private:
 	CSystemView*		m_pSystemView;
 	CHandlesView*		m_pAllFilesView;
@@ -123,5 +151,14 @@ private:
 	CDiskView*			m_pDiskView;
 	CNetworkView*		m_pNetworkView;
 	CGPUView*			m_pGPUView;
+#ifdef WIN32
+	CAutostartsView*	m_pAutostartsView;
+#endif
+#ifndef WIN32
+	CDBusView*			m_pDBusView;
+	CPolkitView*		m_pPolkitView;
+	CJournalView*		m_pJournalView;
+	CTimersView*		m_pTimersView;
+#endif
 };
 

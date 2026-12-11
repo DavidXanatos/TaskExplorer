@@ -699,12 +699,15 @@ static BOOL CALLBACK WineWindowProc(HWND hWnd, LPARAM Param)
 
     DWORD Pid = 0;
     const DWORD Tid = GetWindowThreadProcessId(hWnd, &Pid);
-    if (Pid != pEnum->Pid)
+    // Pid 0 asks for the windows of every process, each with whose it is.
+    if (pEnum->Pid && Pid != pEnum->Pid)
         return TRUE;
 
     CVariant Window;
     Window.BeginMap();
     Window.Write("Wnd", (uint64)(ULONG_PTR)hWnd);
+    if (!pEnum->Pid)
+        Window.Write("Pid", (uint32)Pid);
     Window.Write("Parent", (uint64)(ULONG_PTR)GetParent(hWnd));
     Window.Write("Thread", (uint32)Tid);
 
@@ -750,12 +753,12 @@ static BOOL CALLBACK WineWindowProc(HWND hWnd, LPARAM Param)
     return TRUE;
 }
 
-static void BuildWineWindows(DWORD Pid, CVariant& Reply)
+static void BuildWineWindows(DWORD Pid, CVariant& Reply, bool bAll = false)
 {
     CVariant List;
     List.BeginList();
 
-    if (Pid)
+    if (Pid || bAll)
     {
         SWineWindowEnum Enum;
         Enum.Pid = Pid;
@@ -909,6 +912,15 @@ static CVariant WineServeCommand(const CVariant& Request)
         Reply.Write("Ok", Pid != 0);
         if (Pid)
             BuildWineWindows(Pid, Reply);
+    }
+    else if (Command == L"WindowList")
+    {
+        //
+        // The top-level windows of every process at once: a list of processes
+        // with their titles needs one answer, not one per process.
+        //
+        Reply.Write("Ok", true);
+        BuildWineWindows(0, Reply, true);
     }
     else if (Command == L"WindowAction")
     {
